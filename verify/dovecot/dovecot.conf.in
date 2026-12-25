@@ -1,0 +1,72 @@
+# gemailclient 検証用 Dovecot（ユーザー権限の別インスタンス）。dovecot.conf は dovecot.conf.in から setup.sh で生成する。
+# 起動: /usr/sbin/dovecot -c @DIR@/dovecot.conf
+# 停止: /usr/sbin/dovecot -c @DIR@/dovecot.conf stop
+instance_name = gemail-verify
+base_dir = @DIR@/run
+state_dir = @DIR@/state
+log_path = @DIR@/log/dovecot.log
+info_log_path = @DIR@/log/dovecot-info.log
+debug_log_path = @DIR@/log/dovecot-debug.log
+
+default_internal_user = @USER@
+default_internal_group = @GROUP@
+default_login_user = @USER@
+
+protocols = imap
+listen = 127.0.0.1
+ssl = no
+disable_plaintext_auth = no
+auth_mechanisms = plain login
+
+mail_location = maildir:@DIR@/Maildir
+mail_uid = @USER@
+mail_gid = @GROUP@
+first_valid_uid = @UID@
+
+passdb {
+  driver = passwd-file
+  args = scheme=PLAIN username_format=%u @DIR@/users.passwd
+}
+userdb {
+  driver = passwd-file
+  args = username_format=%u @DIR@/users.passwd
+}
+
+service imap-login {
+  chroot =
+  inet_listener imap {
+    address = 127.0.0.1
+    port = 10143
+  }
+  inet_listener imaps {
+    port = 0
+  }
+}
+service anvil {
+  chroot =
+}
+service auth {
+  user = @USER@
+}
+service auth-worker {
+  user = @USER@
+}
+service stats {
+  unix_listener stats-reader {
+    user = @USER@
+    mode = 0600
+  }
+  unix_listener stats-writer {
+    user = @USER@
+    mode = 0600
+  }
+}
+
+namespace inbox {
+  inbox = yes
+  separator = .
+}
+
+protocol imap {
+  mail_max_userip_connections = 20
+}

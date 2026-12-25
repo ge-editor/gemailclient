@@ -1,0 +1,44 @@
+# IMAP Provider の設定（imapprovider.toml）のテンプレート
+#
+# 置き場所：~/.config/gemail/imapprovider.toml（imapprovider -config で変えられる）
+#   install -m 600 contrib/config/imapprovider.toml.ja ~/.config/gemail/imapprovider.toml
+# 自分だけが読めるように（0600）してください。知らないキーがあると起動しません。
+# 「# キー = 値」の行は省略できるキーで、値は既定値か見本です。使うときは先頭の「# 」を外します。
+# 全キーの説明は docs/configuration.md、Provider のしくみは docs/imapprovider.md にあります。
+
+# listen = "127.0.0.1:1143"       # 待ち受けるアドレス。[tls] が無いときは loopback（127.0.0.0/8・::1・localhost）だけ
+# sync_interval = "10s"           # Provider を通さず Maildir の new/ に入ったメールを探す間隔
+# debug = false                   # true：IMAP の送受信をログに出す（パスワードも出るので普段は使わない）
+# cache_dir = "~/.local/state/imapprovider/cache"   # 一覧の情報のキャッシュ。"off" でディスクには置かない
+# cache_entries = 20000           # メモリに置くキャッシュの件数。負ならメモリには置かない
+# rules_file = "~/.config/gemail/rules.toml"   # POP3 で取り込んだメールに当てる振り分けの規則（既定はこのファイルと同じディレクトリの rules.toml）。"off" で使わない
+# spam_file = "~/.config/gemail/spam.toml"     # POP3 で取り込んだメールに使う迷惑メールのフィルタの設定（既定はこのファイルと同じディレクトリの spam.toml。無ければ使わない）。"off" で使わない
+
+# TLS（任意）。無ければ TLS なしで、loopback のアドレスでしか待ち受けない。
+# [tls]
+# cert = "~/.config/gemail/cert.pem"   # 証明書（PEM）
+# key = "~/.config/gemail/key.pem"     # 秘密鍵（PEM）。0600 にする
+# implicit = false                     # true：接続直後から TLS（IMAPS）、false：STARTTLS
+
+# 利用者（1 人以上。name は重複できない）
+[[users]]
+name = "me"                       # IMAP の利用者名（accounts.toml の [account.imap] username）
+password_hash = "$2a$10$REPLACE.WITH.THE.OUTPUT.OF.imapprovider.hash-password"   # bcrypt。imapprovider hash-password で作る
+maildir = "~/Maildir"             # Maildir++ のルート（Dovecot と同じ形）。絶対パスか ~/
+
+# POP3 で取得して、その利用者の Maildir の INBOX に入れる（任意。いくつでも）。使うときは「# 」を外す。
+# [[pop3]]
+# user = "me"                     # 入れる先の [[users]] の name
+# name = "isp"                    # 対応表のファイル名（<Maildir>/gemail-pop3/isp.json）。英数字と - _ .
+# interval = "5m"                 # 取得の間隔。kill -USR1 <Provider の PID> ですぐ取得する
+# server = "pop.example.jp:995"   # host:port
+# security = "tls"                # tls（既定）/ starttls / none（loopback のサーバーだけ）
+# username = "me@isp.example.jp"
+# password_file = "~/.config/gemail/isp-pop3.pass"   # パスワードはどれか 1 つ。password_file を勧める
+# password_env = "ISP_POP3_PASS"
+# password = "..."                # 平文。書けるが勧めない
+# apop = false                    # true：APOP で認証する
+# ca_file = "~/.config/gemail/isp-ca.pem"   # 追加で信頼する CA（自己署名のサーバー用）
+# delete = "never"                # never（既定。サーバーに残す）/ immediately / after_days
+# delete_after_days = 14          # delete = "after_days" のときの日数
+# rules_account = "home"          # 振り分けの規則の account と比べる名前（既定は name）。gemail のアカウントの id にそろえると規則を共用できる

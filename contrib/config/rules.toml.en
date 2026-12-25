@@ -1,0 +1,63 @@
+# Sorting rules for gemail (rules.toml)
+#
+# Location: ~/.config/gemail/rules.toml (with another mail name, ~/.config/<name>/rules.toml)
+#   install -m 600 contrib/config/rules.toml.en ~/.config/gemail/rules.toml
+#
+# The same file is used by (see docs/rules.en.md):
+#   - imapprovider: mail fetched with POP3 (rules_file in imapprovider.toml; default rules.toml in the same directory)
+#   - gemail: new mail of external IMAP accounts, and ESC x mail-apply-rules (apply to existing mail)
+#
+# Rules are applied from the top. After a matching rule with stop = true, later rules are not looked at.
+# How to write values (the same for every condition; case-insensitive):
+#   "invoice"         substring
+#   "*@example.com"   with * or ?, a wildcard (matched against the whole value)
+#   "re:^\\[dev\\]"   starting with re:, a regular expression (a TOML string, so double the \)
+# Any one value of a field is enough. from, to and cc match either the address or the display name.
+# Fields: from, to, cc, to_or_cc, subject, body and header. They are combined by match: all of them (all) or any one (any).
+
+# ---- Example 1: invoices to "Work/Billing", marked read and flagged ----
+# [[rule]]
+# name = "invoices"                  # for display and logs (optional)
+# account = "home"                   # only this account (the id in accounts.toml; rules_account in imapprovider). All when omitted
+# match = "all"                      # all conditions in if (all, default) or any one of them (any)
+# stop = true                        # do not look at later rules after this one matched
+# [rule.if]
+# from = ["*@billing.example.com"]
+# subject = ["invoice", "bill"]
+# [rule.unless]                      # if any one of these matches, the rule is not applied
+# subject = ["re:^(re|fwd):"]
+# [rule.then]
+# move = "Work/Billing"              # destination (levels separated by /; created and subscribed if missing)
+# seen = true                        # mark read (unchanged when omitted)
+# flagged = true                     # flag
+# keywords = ["$billing"]            # keywords ($, letters, digits, _ . -)
+
+# ---- Example 2: a mailing list by List-Id ----
+# [[rule]]
+# name = "dev ML"
+# [[rule.if.header]]                 # any header. Without value: "if the header exists"
+# name = "List-Id"
+# value = "*<dev.lists.example.com>"
+# [rule.then]
+# move = "ML/dev"
+
+# ---- Example 3: important when the boss is in To or Cc, or the subject says urgent ----
+# [[rule]]
+# name = "important"
+# match = "any"
+# [rule.if]
+# to_or_cc = ["boss@example.com"]    # either to or cc (to and cc can also be written separately)
+# subject = ["urgent", "asap"]
+# [rule.then]
+# flagged = true
+# keywords = ["$important"]
+
+# ---- Example 4: newsletters: this sender, and "unsubscribe" in the body ----
+# [[rule]]
+# name = "newsletters"
+# match = "all"                      # both the sender and the body. With "any", either one
+# [rule.if]
+# from = ["*@news.example.com"]
+# body = ["unsubscribe", "opt out"]  # the body (text of HTML without tags; attachments are not read)
+# [rule.then]
+# move = "Newsletters"

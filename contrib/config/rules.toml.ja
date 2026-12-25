@@ -1,0 +1,63 @@
+# gemail の自動振り分けの規則（rules.toml）
+#
+# 置き場所：~/.config/gemail/rules.toml（メールの名前を変えたときは ~/.config/<名前>/rules.toml）
+#   install -m 600 contrib/config/rules.toml.ja ~/.config/gemail/rules.toml
+#
+# 同じファイルを次の 2 つが使う（書き方は docs/rules.md）。
+#   - imapprovider：POP3 で取り込んだとき（imapprovider.toml の rules_file。既定は同じディレクトリの rules.toml）
+#   - gemail：外部 IMAP のアカウントの新着と、ESC x mail-apply-rules（今あるメールに当てる）
+#
+# 規則は上から順に当てる。stop = true の規則に合ったら、後の規則は見ない。
+# 値の書き方（どの条件でも同じ。大文字小文字は区別しない）：
+#   "請求"            部分一致
+#   "*@example.jp"    * と ? を含めばワイルドカード（値全体に合わせる）
+#   "re:^\\[dev\\]"   re: で始めれば正規表現（TOML の文字列なので \ は 2 つ重ねる）
+# 項目の中の値はどれか 1 つに合えばよい。from・to・cc はアドレスと表示名のどちらかに合えばよい。
+# 使える項目は from・to・cc・to_or_cc・subject・body（本文）・header。項目どうしは match のとおり、全部（all）か、どれか 1 つ（any）。
+
+# ---- 例 1：請求書を「仕事/請求」へ。既読にしてフラグを付ける ----
+# [[rule]]
+# name = "請求書"                     # 表示とログ用（省略可）
+# account = "home"                   # このアカウントだけ（accounts.toml の id。imapprovider では rules_account）。省略するとすべて
+# match = "all"                      # if の条件を全部満たす（all、既定）か、どれか 1 つ（any）
+# stop = true                        # 合ったら後の規則を見ない
+# [rule.if]
+# from = ["*@billing.example.jp"]
+# subject = ["請求", "invoice"]
+# [rule.unless]                      # どれか 1 つに合えば、この規則は当てない
+# subject = ["re:^(re|fwd):"]
+# [rule.then]
+# move = "仕事/請求"                  # 移動先（階層は / で区切る。無ければ作って購読する）
+# seen = true                        # 既読にする（省略すると変えない）
+# flagged = true                     # フラグを付ける
+# keywords = ["$billing"]            # キーワード（$ と英数字と _ . -）
+
+# ---- 例 2：メーリングリストを List-Id で ----
+# [[rule]]
+# name = "dev ML"
+# [[rule.if.header]]                 # 任意のヘッダ。value を省くと「そのヘッダがあれば」
+# name = "List-Id"
+# value = "*<dev.lists.example.jp>"
+# [rule.then]
+# move = "ML/dev"
+
+# ---- 例 3：宛先や Cc に上司がいるか、件名に「至急」があれば重要に ----
+# [[rule]]
+# name = "重要"
+# match = "any"
+# [rule.if]
+# to_or_cc = ["boss@example.jp"]     # to・cc のどちらか（to と cc を別々にも書ける）
+# subject = ["至急", "urgent"]
+# [rule.then]
+# flagged = true
+# keywords = ["$important"]
+
+# ---- 例 4：お知らせの差出人で、本文に「配信停止」があるもの ----
+# [[rule]]
+# name = "お知らせ"
+# match = "all"                      # 差出人と本文の両方。"any" にすれば、どちらか 1 つ
+# [rule.if]
+# from = ["*@news.example.jp"]
+# body = ["配信停止", "unsubscribe"]   # 本文（HTML はタグを除いた文字。添付は見ない）
+# [rule.then]
+# move = "お知らせ"

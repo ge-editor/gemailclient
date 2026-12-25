@@ -1,0 +1,16 @@
+# Template of the local spam filter settings (spam.toml)
+#
+# Location: the directory of accounts.toml and imapprovider.toml (usually ~/.config/gemail/spam.toml)
+#   install -m 600 contrib/config/spam.toml.en ~/.config/gemail/spam.toml
+# The filter is in use when this file exists (without it nothing is judged or learned). Changes apply to the next message.
+# "# key = value" lines are optional keys with the default or an example. See docs/spam.en.md for how to use it.
+
+mode = "score"                    # score: only mark J (junk) and ? (unsure) in the list, move: move junk to the junk mailbox, off: not used
+
+# spam_cutoff = 0.99              # junk when the score (0 to 1) is this or more
+# ham_cutoff = 0.45               # good when this or less; in between is unsure: marked with ? and left in the Inbox
+# min_messages = 50               # no marks or moves until this many junk and this many good messages are learned (scores go to the log)
+# trust_contacts = true           # do not judge mail from senders in the address book
+# contacts = "~/.local/share/gemail/contacts"   # address book (default: the same place as gemail; set it if accounts.toml changes it)
+# auth_server = "mx.example.com"  # name of your receiving server whose Authentication-Results are trusted (default: none, not used)
+# db = "~/.local/state/gemail/spam.db"          # learned data (default: the state directory of gemail)

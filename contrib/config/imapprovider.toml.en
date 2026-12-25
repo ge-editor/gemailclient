@@ -1,0 +1,44 @@
+# Template for the IMAP Provider configuration (imapprovider.toml)
+#
+# Location: ~/.config/gemail/imapprovider.toml (imapprovider -config overrides it)
+#   install -m 600 contrib/config/imapprovider.toml.en ~/.config/gemail/imapprovider.toml
+# Keep it readable only by you (0600). Unknown keys stop the Provider from starting.
+# Lines like "# key = value" are optional keys showing the default or a sample value; remove "# " to use one.
+# Every key is described in docs/configuration.en.md; how the Provider works is in docs/imapprovider.en.md.
+
+# listen = "127.0.0.1:1143"       # address to listen on. Without [tls], loopback only (127.0.0.0/8, ::1, localhost)
+# sync_interval = "10s"           # how often to look for mail delivered to the Maildir's new/ by other programs
+# debug = false                   # true: log the IMAP conversation (passwords included; do not use normally)
+# cache_dir = "~/.local/state/imapprovider/cache"   # cache of the message list data. "off" = no disk cache
+# cache_entries = 20000           # number of entries cached in memory. Negative = no memory cache
+# rules_file = "~/.config/gemail/rules.toml"   # sorting rules applied to mail fetched with POP3 (default: rules.toml in the directory of this file). "off" = none
+# spam_file = "~/.config/gemail/spam.toml"     # spam filter settings for mail fetched with POP3 (default: spam.toml in the directory of this file; not used if missing). "off" = none
+
+# TLS (optional). Without it there is no TLS and the Provider listens on loopback addresses only.
+# [tls]
+# cert = "~/.config/gemail/cert.pem"   # certificate (PEM)
+# key = "~/.config/gemail/key.pem"     # private key (PEM). Make it 0600
+# implicit = false                     # true: TLS from the start (IMAPS), false: STARTTLS
+
+# Users (one or more; names must be unique)
+[[users]]
+name = "me"                       # IMAP user name (username in [account.imap] of accounts.toml)
+password_hash = "$2a$10$REPLACE.WITH.THE.OUTPUT.OF.imapprovider.hash-password"   # bcrypt, made with imapprovider hash-password
+maildir = "~/Maildir"             # root of the Maildir++ (same layout as Dovecot). Absolute or ~/
+
+# Fetch with POP3 into the INBOX of that user's Maildir (optional, may be repeated). Remove "# " to use it.
+# [[pop3]]
+# user = "me"                     # name of the [[users]] entry to deliver to
+# name = "isp"                    # file name of the UIDL map (<Maildir>/gemail-pop3/isp.json). Letters, digits, - _ .
+# interval = "5m"                 # fetch interval. kill -USR1 <Provider PID> fetches now
+# server = "pop.example.jp:995"   # host:port
+# security = "tls"                # tls (default) / starttls / none (loopback servers only)
+# username = "me@isp.example.jp"
+# password_file = "~/.config/gemail/isp-pop3.pass"   # exactly one way to give the password; password_file is recommended
+# password_env = "ISP_POP3_PASS"
+# password = "..."                # plain text. Accepted but discouraged
+# apop = false                    # true: authenticate with APOP
+# ca_file = "~/.config/gemail/isp-ca.pem"   # extra trusted CA (for self-signed servers)
+# delete = "never"                # never (default, keep on the server) / immediately / after_days
+# delete_after_days = 14          # days, when delete = "after_days"
+# rules_account = "home"          # name compared with account in the sorting rules (default: name). Use the gemail account id to share the rules

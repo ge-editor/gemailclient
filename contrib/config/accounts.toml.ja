@@ -1,0 +1,118 @@
+# gemail のアカウント設定（accounts.toml）のテンプレート
+#
+# 置き場所：~/.config/gemail/accounts.toml（メールの名前が gemail のとき。GEMAIL_CONFIG で変えられる）
+#   install -m 600 contrib/config/accounts.toml.ja ~/.config/gemail/accounts.toml
+# 自分だけが読めるように（0600）してください。知らないキーがあるとエラーになります。
+# 「# キー = 値」の行は省略できるキーで、値は既定値か見本です。使うときは先頭の「# 」を外します。
+# 全キーの説明は docs/configuration.md にあります。
+#
+# example.jp のままのアドレス・サーバーは見本です。メールボックスの窓に「注意」が出ます。
+
+# ---------------------------------------------------------------------------
+# アカウント（[[account]] をいくつでも並べられる）
+# ---------------------------------------------------------------------------
+
+# 方式 B：外部の IMAP サーバーに直接つなぐ
+[[account]]
+id = "home"                       # 必須。英数字で始まり、英数字と . _ -。状態ディレクトリの名前にも使う
+name = "自宅"                     # 画面に出す名前
+address = "me@example.jp"         # 既定の差出人。[account.smtp] があるときは必須
+from_name = "山田 太郎"           # 差出人の名前
+mode = "external"                 # external（既定。外部の IMAP サーバー）/ provider（同じ機械の IMAP Provider）
+# delete = "trash"                # trash（既定。ゴミ箱へ移す）/ mark（\Deleted を付けるだけ）/ expunge（付けてすぐ消す）
+# watch = ["INBOX"]               # 新着を見張るメールボックス。1 つ目は IDLE、残りはポーリング
+# trash = "Trash"                 # ゴミ箱が無いときに作る名前
+# sent = "Sent"                   # 送信済みが無いときに作る名前
+# send_charset = "utf-8"          # utf-8（既定）/ iso-2022-jp（表せない文字があればそのメールだけ UTF-8）
+# hide_mailboxes = false          # true：メールボックスの窓に出さない（表示だけ。Maildir を共通にしたとき用）
+
+[account.imap]
+server = "imap.example.jp:993"    # 必須。host:port
+security = "tls"                  # tls（external の既定）/ starttls / none（loopback のサーバーだけ）
+username = "me@example.jp"
+# パスワードは次のどれか 1 つ。password_file を勧めます。
+password_file = "~/.config/gemail/home.pass"   # 1 行目がパスワード（末尾の改行は除く）。0600 にする
+# password_env = "GEMAIL_HOME_PASS"            # 環境変数の名前
+# keyring = true                               # secret-tool（Linux）。属性 service=gemailclient account=home protocol=imap
+# password = "..."                             # 平文。書けるが勧めない
+# auth = "plain"                  # login / plain / xoauth2 / oauthbearer。空なら自動（xoauth2・oauthbearer は今は接続できない）
+# ca_file = "~/.config/gemail/ca.pem"          # 追加で信頼する CA（自己署名のサーバー用。PEM）
+# disable_caps = ["IDLE"]         # 使わない拡張（調査用）
+
+[account.smtp]                    # 無ければこのアカウントからは送信しない
+server = "smtp.example.jp:465"    # 必須。host:port
+security = "tls"                  # tls（既定）/ starttls（587 番など）/ none（loopback のサーバーだけ）
+username = "me@example.jp"
+password_file = "~/.config/gemail/home.pass"   # IMAP と同じく、どれか 1 つ
+# password_env = "GEMAIL_HOME_PASS"
+# keyring = true                               # 属性 protocol=smtp
+# password = "..."
+# auth = "plain"                  # plain / login。空なら自動
+# ca_file = "~/.config/gemail/ca.pem"
+
+# [account.compose]               # このアカウントだけ、下の [compose] と違うものにするとき（書いたキーだけが勝つ）
+# bcc = []                        # 空にすると、このアカウントでは入れない
+# signature = "英語"
+
+# 方式 A：同じ機械の IMAP Provider（POP3 で取得した Maildir を読む）。使うときは「# 」を外す。
+# [[account]]
+# id = "isp"
+# name = "プロバイダー"
+# address = "me@isp.example.jp"
+# mode = "provider"
+#
+# [account.imap]
+# server = "127.0.0.1:1143"       # Provider の listen と同じ。provider は loopback に限る
+# security = "none"               # provider の既定
+# username = "me"                 # imapprovider.toml の [[users]] の name
+# password_file = "~/.config/gemail/provider.pass"   # imapprovider hash-password に渡したもの
+#
+# [account.smtp]
+# server = "smtp.isp.example.jp:587"
+# security = "starttls"
+# username = "me@isp.example.jp"
+# password_file = "~/.config/gemail/isp-smtp.pass"
+
+# ---------------------------------------------------------------------------
+# 送るメールに自動で入れるもの（任意。全アカウントの既定）
+# ---------------------------------------------------------------------------
+# 新しいメール・返信・転送の作成画面に入る。1 通ごとに直したり消したりできる。
+[compose]
+# cc = ["上司 <boss@example.jp>"]     # いつも Cc に入れるアドレス
+# bcc = ["me@example.jp"]             # いつも Bcc に入れるアドレス
+# priority = "none"                   # 重要度：high / normal / low / none（既定。ヘッダを付けない）
+# read_receipt = false                # true：開封通知を差出人のアドレスに求める
+# signature = "仕事"                  # 初めから入れる署名（下の [[signature]] の name。無ければ入れない）
+
+# ---------------------------------------------------------------------------
+# 署名（任意。[[signature]] をいくつでも。作成の窓の C-c C-w で選んで入れる）
+# ---------------------------------------------------------------------------
+# 区切りの「-- 」の行は自動で付く。text（この中に書く）か file（UTF-8 のファイル）のどちらか 1 つ。
+# [[signature]]
+# name = "仕事"
+# text = """
+# 山田 太郎
+# 株式会社 見本 営業部
+# """
+#
+# [[signature]]
+# name = "英語"
+# file = "~/.config/gemail/signature-en.txt"
+
+# ---------------------------------------------------------------------------
+# アドレス帳（任意）
+# ---------------------------------------------------------------------------
+[addressbook]
+# path = "~/.local/share/gemail/contacts"   # ディレクトリ（1 連絡先 1 ファイルの vCard）か .vcf ファイル
+# ask_on_send = true                        # 送信の後、アドレス帳に無い宛先を登録するか聞く
+
+# ---------------------------------------------------------------------------
+# 画面（任意）
+# ---------------------------------------------------------------------------
+[ui]
+# language = "ja"                 # ja / en。書かなければ LC_ALL・LC_MESSAGES・LANG から決める
+# key_hints = true                # 各窓の下端のキー案内行（ESC x mail-key-hints でも切り替えられる）
+# special_names = true            # INBOX・Drafts などを画面の言語の名前（受信箱・下書き）で出す
+# body_limit = "1MiB"             # 本文の窓に一度に出す本文の上限（C-c C-l で全部）
+# html_limit = "2MiB"             # HTML の本文の上限
+# raw_limit = "1MiB"              # 原文表示の上限（ESC x mail-raw-full で全部）

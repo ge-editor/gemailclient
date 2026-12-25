@@ -1,0 +1,24 @@
+// このファイルは ge の main パッケージに overlay で足す（build.sh 参照）。拡張子を .go にしないのは、
+// gemailclient のルートモジュールのパッケージとして扱われない（go mod tidy が leaf を探しに行かない）ようにするため。
+// ge のソースは変えない。名前を zz_ で始めるのは、ge の init.go の init
+// （tree.LeafTypes を作る）より後に init を走らせるため（Go は同じパッケージの
+// ファイルの init をファイル名の順に実行する）。
+package main
+
+import (
+	"github.com/ge-editor/editorleaf"
+
+	"github.com/ge-editor/gemailclient/leaf/gemail"
+	"github.com/ge-editor/gemailclient/leaf/mailcomposeleaf"
+)
+
+// KeysetEditorleaf は ge の main パッケージの editorleaf のキー割り当て。本文・作成の窓
+// （editorleaf を包んだもの）も同じキーで使えるよう渡す。
+func init() {
+	gemail.InitWithEditorKeys(KeysetEditorleaf)
+	// bin/gemail の引数なしの起動では、前回のメールの画面（<名前>.ge-workspace）を戻す（--work と同じ）
+	gemail.RestoreMailWhenNoArgs()
+	// 宛先の補完：ge の LSP（ge の lsp.go の init が入れる lspService）を包み、下書きの To・Cc・Bcc の
+	// 行ではアドレス帳の候補を返す。ge が lspService の名前を変えたらここを直す。
+	editorleaf.SetLanguageService(mailcomposeleaf.WrapLanguageService(lspService{}))
+}

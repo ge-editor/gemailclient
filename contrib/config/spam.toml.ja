@@ -1,0 +1,16 @@
+# 手元の迷惑メールのフィルタ（spam.toml）のテンプレート
+#
+# 置き場所：accounts.toml・imapprovider.toml と同じディレクトリ（ふつうは ~/.config/gemail/spam.toml）
+#   install -m 600 contrib/config/spam.toml.ja ~/.config/gemail/spam.toml
+# このファイルを置くとフィルタを使う（無ければ判定も学習もしない）。変えると次の判定から効く。
+# 「# キー = 値」の行は省略できるキーで、値は既定値か見本です。使い方は docs/spam.md にあります。
+
+mode = "score"                    # score：一覧に J（迷惑）・?（不明）の印を付けるだけ、move：迷惑を迷惑メールのメールボックスに移す、off：使わない
+
+# spam_cutoff = 0.99              # 点数がこれ以上なら迷惑メール（点数は 0〜1）
+# ham_cutoff = 0.45               # これ以下なら正常。間は不明で、? を付けて受信箱に残す
+# min_messages = 50               # 迷惑と正常をそれぞれこの数だけ学ぶまでは、印も移動もしない（点数はログに出す）
+# trust_contacts = true           # アドレス帳にある差出人のメールは判定しない
+# contacts = "~/.local/share/gemail/contacts"   # アドレス帳の場所（既定は gemail と同じ場所。accounts.toml で変えたときは書く）
+# auth_server = "mx.example.jp"   # Authentication-Results を信じる、自分の受信サーバーの名前（既定は無しで、使わない）
+# db = "~/.local/state/gemail/spam.db"          # 学習データの場所（既定は gemail の状態ディレクトリ）

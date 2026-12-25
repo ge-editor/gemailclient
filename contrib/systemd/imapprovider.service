@@ -1,0 +1,22 @@
+# gemailclient の IMAP Provider を systemd のユーザーのサービスとして動かす。
+#
+#   scripts/install-imapprovider-service.sh   （~/.config/systemd/user/ に置く。パスはそこで書き換える）
+#
+# 手で置くときは ExecStart のパスを自分の環境に合わせる（%h はホームディレクトリ）。
+# ログは journalctl --user -u imapprovider、POP3 を今すぐ取得は systemctl --user reload imapprovider。
+[Unit]
+Description=gemailclient IMAP Provider (Maildir over IMAP on 127.0.0.1)
+Documentation=file://%h/go/gemailclient/docs/getting-started.md
+
+[Service]
+Type=simple
+ExecStart=%h/go/gemailclient/bin/imapprovider -config %h/.config/gemail/imapprovider.toml
+# reload は POP3 アカウントの取得をすぐに行う（設定は読み直さない。設定を変えたら restart）
+ExecReload=/bin/kill -USR1 $MAINPID
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

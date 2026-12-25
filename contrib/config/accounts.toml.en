@@ -1,0 +1,118 @@
+# Template for the gemail account configuration (accounts.toml)
+#
+# Location: ~/.config/gemail/accounts.toml (for the mail name "gemail"; GEMAIL_CONFIG overrides it)
+#   install -m 600 contrib/config/accounts.toml.en ~/.config/gemail/accounts.toml
+# Keep it readable only by you (0600). Unknown keys are an error.
+# Lines like "# key = value" are optional keys showing the default or a sample value; remove "# " to use one.
+# Every key is described in docs/configuration.en.md.
+#
+# Addresses and servers left at example.jp are samples; the mailbox window shows a warning for them.
+
+# ---------------------------------------------------------------------------
+# Accounts ([[account]] may be repeated)
+# ---------------------------------------------------------------------------
+
+# Mode B: connect directly to an external IMAP server
+[[account]]
+id = "home"                       # required. Starts with a letter or digit; letters, digits and . _ -. Also used for the state directory
+name = "Home"                     # name shown on screen
+address = "me@example.jp"         # default sender. Required when [account.smtp] exists
+from_name = "Taro Yamada"         # sender's name
+mode = "external"                 # external (default, an external IMAP server) / provider (the IMAP Provider on this machine)
+# delete = "trash"                # trash (default, move to Trash) / mark (only set \Deleted) / expunge (set it and expunge)
+# watch = ["INBOX"]               # mailboxes watched for new mail. The first by IDLE, the rest by polling
+# trash = "Trash"                 # name to create when there is no Trash mailbox
+# sent = "Sent"                   # name to create when there is no Sent mailbox
+# send_charset = "utf-8"          # utf-8 (default) / iso-2022-jp (a message it cannot represent is sent as UTF-8)
+# hide_mailboxes = false          # true: not shown in the mailbox window (display only; for accounts sharing a Maildir)
+
+[account.imap]
+server = "imap.example.jp:993"    # required. host:port
+security = "tls"                  # tls (default for external) / starttls / none (loopback servers only)
+username = "me@example.jp"
+# Exactly one way to give the password. password_file is recommended.
+password_file = "~/.config/gemail/home.pass"   # password on the first line (trailing newline removed). Make it 0600
+# password_env = "GEMAIL_HOME_PASS"            # name of an environment variable
+# keyring = true                               # secret-tool (Linux). Attributes service=gemailclient account=home protocol=imap
+# password = "..."                             # plain text. Accepted but discouraged
+# auth = "plain"                  # login / plain / xoauth2 / oauthbearer. Empty = automatic (xoauth2 / oauthbearer cannot connect yet)
+# ca_file = "~/.config/gemail/ca.pem"          # extra trusted CA (for self-signed servers, PEM)
+# disable_caps = ["IDLE"]         # extensions not to use (for debugging)
+
+[account.smtp]                    # without it, this account does not send
+server = "smtp.example.jp:465"    # required. host:port
+security = "tls"                  # tls (default) / starttls (port 587 etc.) / none (loopback servers only)
+username = "me@example.jp"
+password_file = "~/.config/gemail/home.pass"   # exactly one, as for IMAP
+# password_env = "GEMAIL_HOME_PASS"
+# keyring = true                               # attribute protocol=smtp
+# password = "..."
+# auth = "plain"                  # plain / login. Empty = automatic
+# ca_file = "~/.config/gemail/ca.pem"
+
+# [account.compose]               # to differ from [compose] below for this account (only the keys written here win)
+# bcc = []                        # empty: nothing is added for this account
+# signature = "English"
+
+# Mode A: the IMAP Provider on this machine (reads a Maildir filled by POP3). Remove "# " to use it.
+# [[account]]
+# id = "isp"
+# name = "ISP"
+# address = "me@isp.example.jp"
+# mode = "provider"
+#
+# [account.imap]
+# server = "127.0.0.1:1143"       # same as the Provider's listen. provider requires a loopback server
+# security = "none"               # default for provider
+# username = "me"                 # the name in [[users]] of imapprovider.toml
+# password_file = "~/.config/gemail/provider.pass"   # the password given to imapprovider hash-password
+#
+# [account.smtp]
+# server = "smtp.isp.example.jp:587"
+# security = "starttls"
+# username = "me@isp.example.jp"
+# password_file = "~/.config/gemail/isp-smtp.pass"
+
+# ---------------------------------------------------------------------------
+# Added to mail you write (optional; the default for all accounts)
+# ---------------------------------------------------------------------------
+# Put into the compose window for new messages, replies and forwards. You can change or delete them for each message.
+[compose]
+# cc = ["Boss <boss@example.jp>"]     # addresses always put in Cc
+# bcc = ["me@example.jp"]             # addresses always put in Bcc
+# priority = "none"                   # importance: high / normal / low / none (default, no header)
+# read_receipt = false                # true: request a read receipt to the sender's address
+# signature = "Work"                  # signature inserted from the start (name of a [[signature]] below; none if unset)
+
+# ---------------------------------------------------------------------------
+# Signatures (optional; [[signature]] may be repeated. Chosen with C-c C-w in the compose window)
+# ---------------------------------------------------------------------------
+# The separator line "-- " is added for you. Exactly one of text (written here) and file (a UTF-8 file).
+# [[signature]]
+# name = "Work"
+# text = """
+# Taro Yamada
+# Example Inc.
+# """
+#
+# [[signature]]
+# name = "English"
+# file = "~/.config/gemail/signature-en.txt"
+
+# ---------------------------------------------------------------------------
+# Address book (optional)
+# ---------------------------------------------------------------------------
+[addressbook]
+# path = "~/.local/share/gemail/contacts"   # a directory (one vCard file per contact) or a .vcf file
+# ask_on_send = true                        # after sending, ask whether to add recipients missing from the address book
+
+# ---------------------------------------------------------------------------
+# Screen (optional)
+# ---------------------------------------------------------------------------
+[ui]
+# language = "en"                 # ja / en. If unset, decided from LC_ALL, LC_MESSAGES, LANG
+# key_hints = true                # key hint row at the bottom of each window (also ESC x mail-key-hints)
+# special_names = true            # show INBOX, Drafts etc. with names in the UI language
+# body_limit = "1MiB"             # most of a message body shown at once (C-c C-l loads all)
+# html_limit = "2MiB"             # limit for an HTML body
+# raw_limit = "1MiB"              # limit for the raw view (ESC x mail-raw-full shows all)
