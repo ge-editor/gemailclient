@@ -10,6 +10,8 @@ message, compose, address book), and `imapprovider`, a small server that serves 
 > All documents in docs/ are available in English (`*.en.md`); see [docs/README.en.md](docs/README.en.md).
 > The user interface is available in English (`[ui] language = "en"`, or an English locale).
 
+![gemailclient screen: mailboxes, message list, and a message with its attached image](docs/images/screenshot.png)
+
 ## Features
 
 - **Receiving**

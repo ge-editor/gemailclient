@@ -8,6 +8,8 @@ English: [README.en.md](README.en.md)
 
 > **状態：開発中（まだ版は付けていません）。** 動作を確かめているのは Linux だけです。
 
+![gemailclient の画面。左からメールボックス、一覧、本文（添付の画像を表示）](docs/images/screenshot.png)
+
 ## できること
 
 - **受信**
