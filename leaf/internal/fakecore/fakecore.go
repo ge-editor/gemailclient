@@ -158,7 +158,18 @@ func (c *Core) find(id mailcore.MessageID) (*Mail, error) {
 			}
 		}
 	}
-	return nil, &mailcore.Error{Kind: mailcore.KindNotFound, Err: fmt.Errorf("message %s", id)}
+	return nil, c.notFound(string(id), "message")
+}
+
+// notFound は無い ID のエラー。本物の Core と同じく、アカウントごと無ければ ErrNoAccount を入れる。
+func (c *Core) notFound(id, what string) error {
+	acct, _, _ := strings.Cut(id, ":")
+	for _, a := range c.Accts {
+		if string(a.ID) == acct {
+			return &mailcore.Error{Kind: mailcore.KindNotFound, Err: fmt.Errorf("%s %s", what, id)}
+		}
+	}
+	return &mailcore.Error{Kind: mailcore.KindNotFound, Err: fmt.Errorf("%w %q", mailcore.ErrNoAccount, acct)}
 }
 
 func (c *Core) box(id mailcore.MailboxID) (*mailcore.Mailbox, error) {
@@ -169,7 +180,7 @@ func (c *Core) box(id mailcore.MailboxID) (*mailcore.Mailbox, error) {
 			}
 		}
 	}
-	return nil, &mailcore.Error{Kind: mailcore.KindNotFound, Err: fmt.Errorf("mailbox %s", id)}
+	return nil, c.notFound(string(id), "mailbox")
 }
 
 func (c *Core) Accounts(ctx context.Context) ([]mailcore.Account, error) {

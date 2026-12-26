@@ -68,6 +68,10 @@ var (
 	ErrCanceled    error = &Error{Kind: KindCanceled}
 )
 
+// ErrNoAccount は、ID のアカウントが今の設定に無い（accounts.toml で id を変えた・消した）ときに、
+// KindNotFound の Error の元のエラーとして入る。errors.Is で調べる。待っても再試行しても直らない。
+var ErrNoAccount = errors.New("no such account")
+
 // KindOf は err の Kind を返す（*Error でなければ KindInternal）。
 func KindOf(err error) ErrorKind {
 	var e *Error

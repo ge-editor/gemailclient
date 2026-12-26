@@ -286,3 +286,27 @@ func TestDefaultKeysValid(t *testing.T) {
 		t.Errorf("invalid keys: %v", ui.KeyErrors)
 	}
 }
+
+// 前回の画面の記録のアカウントが設定に無い（id を変えた）ときは、エラーでなく選ぶよう促し、記録からも消す。
+func TestRestoreMissingAccount(t *testing.T) {
+	e, inbox, _ := setup(t)
+	l := newLeaf(t, e)
+	if err := l.UnmarshalWorkspaceData(json.RawMessage(`{"mailbox":"gone:INBOX","selected":"gone:INBOX#1.12","sort":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	e.Until(l, "forgotten", func() bool { return l.mailbox == "" && !l.loading })
+	l.Draw(context.Background())
+	if l.loadErr != nil {
+		t.Errorf("error shown: %v", l.loadErr)
+	}
+	if b, _ := l.MarshalWorkspaceData(); strings.Contains(string(b), "gone") {
+		t.Errorf("saved %s", b)
+	}
+	l.ShowMailbox(inbox)
+	e.Until(l, "list", func() bool { return len(l.items) == 3 })
+
+	// アカウントはあってメールボックスだけ無いときは、今までどおりエラー
+	l2 := newLeaf(t, e)
+	l2.UnmarshalWorkspaceData(json.RawMessage(`{"mailbox":"home:none"}`))
+	e.Until(l2, "error", func() bool { return l2.loadErr != nil })
+}

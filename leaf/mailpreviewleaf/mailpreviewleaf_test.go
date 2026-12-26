@@ -16,6 +16,7 @@ import (
 
 	"github.com/ge-editor/keychord"
 
+	"github.com/ge-editor/gemailclient/i18n"
 	"github.com/ge-editor/gemailclient/leaf/internal/addrhist"
 	"github.com/ge-editor/gemailclient/leaf/internal/fakecore"
 	"github.com/ge-editor/gemailclient/leaf/internal/leaftest"
@@ -293,4 +294,53 @@ func TestUndoDelete(t *testing.T) {
 	if len(e.Core.Mails[trash]) != 0 || len(e.Core.Mails["home:INBOX"]) != 2 {
 		t.Errorf("mails %v", e.Core.Mails)
 	}
+}
+
+// 送信済みのメールの Cc・Bcc を本文の窓に出す。無ければ行ごと出さない。
+func TestShowCcBcc(t *testing.T) {
+	e, text, _ := setup(t)
+	sentBox := e.Core.AddMailbox("home", "Sent", mailcore.UseSent)
+	id := e.Core.AddMail(sentBox, &fakecore.Mail{
+		Summary: mailcore.Summary{Envelope: mailcore.Envelope{Subject: "お知らせ",
+			From: []mailcore.Address{{Address: "me@example.jp"}},
+			To:   []mailcore.Address{{Address: "sato@example.jp"}},
+			Cc:   []mailcore.Address{{Name: "鈴木", Address: "suzuki@example.jp"}},
+			Bcc:  []mailcore.Address{{Name: "秘密", Address: "hidden@example.org"}, {Address: "log@example.jp"}}},
+			Flags: []mailcore.Flag{mailcore.FlagSeen}},
+		Text: "送った本文",
+	})
+	l := newLeaf(t, e)
+	l.Show(id)
+	e.Until(l, "sent message", func() bool { return strings.Contains(l.Text(), "送った本文") })
+	if s := l.Text(); !strings.Contains(s, "Cc:      鈴木 <suzuki@example.jp>\nBcc:     秘密 <hidden@example.org>, log@example.jp\n") {
+		t.Errorf("sent message:\n%s", s)
+	}
+	l.Show(text)
+	e.Until(l, "message", func() bool { return strings.Contains(l.Text(), "見積書を添付します") })
+	if strings.Contains(l.Text(), "Bcc:") {
+		t.Errorf("Bcc line without Bcc:\n%s", l.Text())
+	}
+}
+
+// 前回の画面の記録のアカウントが設定に無い（id を変えた）ときは、エラーでなく選ぶよう促し、記録からも消す。
+func TestRestoreMissingAccount(t *testing.T) {
+	e, text, _ := setup(t)
+	l := newLeaf(t, e)
+	if err := l.UnmarshalWorkspaceData(json.RawMessage(`{"message":"gone:INBOX#1.12"}`)); err != nil {
+		t.Fatal(err)
+	}
+	e.Until(l, "forgotten", func() bool { return l.id == "" && !l.loading })
+	if l.loadErr != nil || !strings.Contains(l.Text(), i18n.T("list.choose.message")) {
+		t.Errorf("err %v text %q", l.loadErr, l.Text())
+	}
+	if b, _ := l.MarshalWorkspaceData(); strings.Contains(string(b), "gone") {
+		t.Errorf("saved %s", b)
+	}
+	l.Show(text)
+	e.Until(l, "message", func() bool { return l.msg != nil })
+
+	// アカウントはあってメールだけ無いときは、今までどおりエラー
+	l2 := newLeaf(t, e)
+	l2.UnmarshalWorkspaceData(json.RawMessage(`{"message":"home:INBOX#1.999"}`))
+	e.Until(l2, "error", func() bool { return l2.loadErr != nil })
 }

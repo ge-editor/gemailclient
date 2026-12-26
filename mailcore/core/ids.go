@@ -49,7 +49,8 @@ func accountOf(id mailcore.MailboxID) mailcore.AccountID {
 func (c *Core) mailbox(ctx context.Context, id mailcore.MailboxID) (*account, mailcore.MailboxName, *mailcore.BackendMailbox, error) {
 	a := c.accounts[accountOf(id)]
 	if a == nil {
-		return nil, "", nil, badID(id)
+		return nil, "", nil, &mailcore.Error{Kind: mailcore.KindNotFound, Account: accountOf(id), Mailbox: id,
+			Err: fmt.Errorf("%w %q", mailcore.ErrNoAccount, accountOf(id))}
 	}
 	name, m, err := a.resolve(ctx, id)
 	if err != nil {

@@ -295,6 +295,10 @@ func TestBuildMessage(t *testing.T) {
 	if strings.Contains(raw, "secret@example.org") || strings.Contains(strings.ToLower(raw), "\nbcc:") {
 		t.Errorf("Bcc leaked into the message:\n%s", raw)
 	}
+	// Bcc は送信済みの写しのためにだけ、別に返る
+	if b.Bcc != "Bcc: <secret@example.org>, <Alice@example.com>\r\n" {
+		t.Errorf("Bcc header for the sent copy %q", b.Bcc)
+	}
 	// ヘッダは 7 ビット
 	hdr, _, _ := strings.Cut(raw, "\r\n\r\n")
 	for i := 0; i < len(hdr); i++ {
@@ -453,9 +457,13 @@ func TestSendAndSave(t *testing.T) {
 	if strings.Contains(r.Data, "secret@example.org") {
 		t.Error("Bcc in the sent data")
 	}
-	// 送信済みに保存したものは送ったものと同じ
-	if !bytes.Equal(bytes.ReplaceAll(e.saver.saved[0], []byte("\r\n"), []byte("\n")), []byte(strings.ReplaceAll(r.Data, "\r\n", "\n"))) {
-		t.Errorf("saved message differs from the sent one:\n%q\n%q", e.saver.saved[0][len(e.saver.saved[0])-80:], r.Data[len(r.Data)-80:])
+	// 送信済みに保存したものは、Bcc ヘッダが付くことのほかは送ったものと同じ
+	saved, ok := strings.CutPrefix(string(e.saver.saved[0]), "Bcc: <secret@example.org>, <Alice@example.com>\r\n")
+	if !ok {
+		t.Errorf("the saved copy lacks Bcc:\n%s", e.saver.saved[0])
+	}
+	if strings.ReplaceAll(saved, "\r\n", "\n") != strings.ReplaceAll(r.Data, "\r\n", "\n") {
+		t.Errorf("saved message differs from the sent one:\n%q\n%q", saved, r.Data)
 	}
 	if deleted != "draft-1" {
 		t.Errorf("draft not deleted: %q", deleted)

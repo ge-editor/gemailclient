@@ -16,6 +16,7 @@ import (
 
 	gomessage "github.com/emersion/go-message"
 	gomail "github.com/emersion/go-message/mail"
+	"github.com/emersion/go-message/textproto"
 
 	"github.com/ge-editor/gemailclient/mailcore"
 	"github.com/ge-editor/gemailclient/mailcore/idn"
@@ -42,16 +43,25 @@ type BuildOptions struct {
 
 // Built は組み立てたメッセージ。
 type Built struct {
-	Raw       []byte   // RFC 5322 のメッセージ（CRLF）。Bcc ヘッダは含まない
+	Raw       []byte   // RFC 5322 のメッセージ（CRLF）。BuildOptions.Draft でなければ Bcc ヘッダは含まない
 	From      string   // エンベロープの送信者
 	Rcpt      []string // エンベロープの宛先（To・Cc・Bcc、重複なし）
 	Date      time.Time
 	Subject   string
 	MessageID string
+	// Bcc は送信済みに保存する写しにだけ足す Bcc ヘッダ（折り返し済み、末尾の CRLF を含む。Bcc の
+	// 宛先が無いときと BuildOptions.Draft のときは空）。相手に送る Raw とは別に持つ。SentCopy で足す。
+	Bcc string
 	// Charset は実際に使った文字コード。Fallback は ISO-2022-JP を求められたが表せない文字があって
 	// UTF-8 にしたとき、その最初の文字（そうでなければ 0）。
 	Charset  Charset
 	Fallback rune
+}
+
+// SentCopy は送信済みに保存する写し（送ったメッセージ raw の頭に Built.Bcc を足したもの）を返す。
+// raw は変えない。返したものは送信に使わない（Bcc の宛先がほかの受信者に見えてしまう）。
+func SentCopy(raw []byte, bcc string) []byte {
+	return append([]byte(bcc), raw...)
 }
 
 // checkHeader はヘッダに入る値に改行などが無いか調べる（ヘッダインジェクション対策）。
@@ -147,7 +157,8 @@ var jisPlaceholder = map[string]string{"charset": "utf-8", "x-gemail-charset": "
 //     古いメーラーのために Content-Type の name にも RFC 2047 で入れる。
 //   - 重要度は Importance・Priority・X-Priority、開封通知の要求は Disposition-Notification-To
 //     （RFC 8098）。どちらも下書きに無ければ書かない。
-//   - Bcc はヘッダに書かず、エンベロープの宛先にだけ入れる。
+//   - Bcc はヘッダに書かず、エンベロープの宛先にだけ入れる。送信済みに残すためのヘッダは
+//     Built.Bcc に別に返す。
 //   - ヘッダに入る値に CR・LF・NUL があれば ErrHeaderInjection。
 func BuildMessage(d mailcore.Draft, o BuildOptions) (*Built, error) {
 	if o.MessageID == "" {
@@ -233,13 +244,14 @@ func BuildMessage(d mailcore.Draft, o BuildOptions) (*Built, error) {
 	}
 	var h gomail.Header
 	h.SetDate(date)
-	setAddrs := func(k string, l []*gomail.Address) {
+	setAddrsIn := func(h *gomail.Header, k string, l []*gomail.Address) {
 		if jis {
 			h.Set(k, addressListJIS(l))
 		} else {
 			h.SetAddressList(k, l)
 		}
 	}
+	setAddrs := func(k string, l []*gomail.Address) { setAddrsIn(&h, k, l) }
 	setAddrs("From", []*gomail.Address{from})
 	if len(to) > 0 {
 		setAddrs("To", to)
@@ -250,8 +262,18 @@ func BuildMessage(d mailcore.Draft, o BuildOptions) (*Built, error) {
 	if len(replyTo) > 0 {
 		setAddrs("Reply-To", replyTo)
 	}
+	var bccHeader string
 	if o.Draft && len(bcc) > 0 {
 		setAddrs("Bcc", bcc)
+	} else if len(bcc) > 0 {
+		// 送るもの（h）には書かず、送信済みの写しのために別に作る
+		var bh gomail.Header
+		setAddrsIn(&bh, "Bcc", bcc)
+		var b bytes.Buffer
+		if err := textproto.WriteHeader(&b, bh.Header.Header); err != nil {
+			return nil, err
+		}
+		bccHeader = strings.TrimSuffix(b.String(), "\r\n") // ヘッダの終わりの空行を除く
 	}
 	for _, x := range o.Extra {
 		if !strings.HasPrefix(strings.ToLower(x.Name), "x-") || strings.ContainsAny(x.Name, ": \t") {
@@ -357,7 +379,7 @@ func BuildMessage(d mailcore.Draft, o BuildOptions) (*Built, error) {
 		buf.WriteString("\r\n") // SMTP でも末尾は CRLF になるので、保存するものとそろえる
 	}
 	return &Built{Raw: buf.Bytes(), From: from.Address, Rcpt: rcpt, Date: date, Subject: d.Subject, MessageID: o.MessageID,
-		Charset: cs, Fallback: fallback}, nil
+		Bcc: bccHeader, Charset: cs, Fallback: fallback}, nil
 }
 
 func writeAttachment(mw *gomail.Writer, a mailcore.DraftAttachment) error {

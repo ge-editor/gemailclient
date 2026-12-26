@@ -40,6 +40,10 @@ to and reading from Drafts) and `mailcore/htmltext` (HTML to text) were added.
 - Leaf state is saved as `tree.WorkspaceLeafData` (JSON) containing only identifiers
   (e.g. `{"mailbox":"demo:x…","selected":"demo:x…#1797555095.3","sort":…}`).
   When ge restores a workspace it does not call Resume on unselected Leafs, so loading starts at the first draw.
+- If the account of a restored identifier is not in the current configuration (its `id` was changed or removed in accounts.toml;
+  Core returns `mailcore.ErrNoAccount`), the window goes back to having nothing selected instead of showing an error. The list shows
+  "Select a mailbox", the message window shows "Select a message", and the next workspace save drops the old
+  identifiers of these two windows (the mailbox window's is replaced at the next selection).
 
 ## Building into ge
 
@@ -543,7 +547,7 @@ and the mail keys are bound on top (the mail key wins on a conflict). Nothing is
 
 ### Message (mailpreviewleaf)
 
-A read-only buffer: headers (From, To, Cc, Date, Subject, flag and answered marks), an empty line or a separator such as
+A read-only buffer: headers (From, To, Cc, Bcc, Date, Subject, flag and answered marks), an empty line or a separator such as
 `-- HTML shown as text --`, the body, and the attachment list at the end. The mode line's file name is the subject.
 
 | Key | Action |
@@ -669,6 +673,10 @@ draft does not check the shape of recipients). After sending, the file is delete
 The sender of a reply or forward is the account whose address is in To, Cc or Bcc of the original message; if there is none, the
 account the message is in. If there are several, the account the message is in wins, then the first one in the order To, Cc,
 Bcc. Replies to and forwards of a message you sent from the account it is in (Sent, for example) stay with that account.
+
+Mail sent with Cc and Bcc keeps both in the copy in Sent, and the message window shows them. Bcc is written only to that copy,
+never to the message sent to the recipients. Replying (to all) to or forwarding a message in Sent does not put the Bcc
+recipients in the draft. The raw view and saving as .eml (C-c C-s) do include Bcc, so anyone given that .eml can see them.
 
 A reply gets `Re:`, goes to Reply-To or From (reply all adds everyone but yourself to Cc), gets `In-Reply-To` and `References`,
 and quotes with a heading such as "On 2006-01-02 15:04, Name wrote:" and `> `. A forward gets `Fwd:`, a list of the headers, and

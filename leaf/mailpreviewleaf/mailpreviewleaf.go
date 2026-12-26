@@ -311,6 +311,20 @@ func (l *Leaf) onEnv(ev mailenv.EnvEvent) {
 	})
 }
 
+// forgetMessage は表示するメールを無しに戻す（「メールを選んでください」を出す）。前回の画面の記録や
+// 設定の読み直しで、今の設定に無いアカウントのメールを指していたときに使う。
+func (l *Leaf) forgetMessage() {
+	l.gen++
+	if l.subStop != nil {
+		l.subStop()
+		l.subStop = nil
+	}
+	l.id, l.opened = "", false
+	l.msg, l.body, l.notice, l.loadErr = nil, "", "", nil
+	l.full, l.omitted = false, 0
+	l.render()
+}
+
 // Message は表示しているメールの ID。
 func (l *Leaf) Message() mailcore.MessageID { return l.id }
 
@@ -394,6 +408,10 @@ func (l *Leaf) Reload() {
 			l.dropImages()
 			l.imgDir, l.images = imgDir, images
 			l.loading = false
+			if errors.Is(err, mailcore.ErrNoAccount) {
+				l.forgetMessage()
+				return
+			}
 			l.loadErr = err
 			if err != nil {
 				l.render()
@@ -741,6 +759,7 @@ func (l *Leaf) content() (name, text string) {
 		hdr("From", compose.FormatAddresses(env.From))
 		hdr("To", compose.FormatAddresses(env.To))
 		hdr("Cc", compose.FormatAddresses(env.Cc))
+		hdr("Bcc", compose.FormatAddresses(env.Bcc)) // 自分が送ったメールの写し（送信済み）と下書きにある
 		if !env.Date.IsZero() {
 			hdr("Date", i18n.LongDate(env.Date))
 		}

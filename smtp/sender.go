@@ -116,6 +116,8 @@ type jobFile struct {
 	From      string             `json:"from"`
 	Rcpt      []string           `json:"rcpt"`
 	Date      time.Time          `json:"date"`
+	// Bcc は送信済みに保存する写しに足す Bcc ヘッダ（Built.Bcc）。message.eml には入れない。
+	Bcc string `json:"bcc_header,omitempty"`
 	// Fallback は send_charset の文字コードで表せない文字があって UTF-8 で送るとき、その文字。
 	Fallback string `json:"charset_fallback,omitempty"`
 }
@@ -133,7 +135,8 @@ func (s *Sender) public(j *jobFile) mailcore.SendJob {
 // Sender は mailcore.Sender の SMTP 実装。
 //
 // 送信は「ジョブ」で、状態を StateDir/<ID>/job.json に原子的に書く（メッセージ本体は
-// 同じディレクトリの message.eml。再送でも送信済み保存でも同じバイト列を使う）。
+// 同じディレクトリの message.eml。再送でも同じバイト列を使う）。送信済みには、message.eml に
+// Bcc ヘッダを足した写しを保存する（SentCopy。Bcc は job.json にだけ持ち、送るものには入れない）。
 //
 //		queued → sending → sent（SMTP が受理）→ saved（送信済みに保存して完了）
 //		                 ↘ failed（受理されなかったことが確か）
@@ -376,7 +379,7 @@ func (s *Sender) Submit(ctx context.Context, d mailcore.Draft, draft mailcore.Me
 		return mailcore.SendJob{}, &mailcore.Error{Kind: mailcore.KindInvalid, Err: err}
 	}
 	j := &jobFile{ID: id, Account: d.Account, State: stateNames[mailcore.SendQueued], Subject: d.Subject,
-		Updated: time.Now(), Draft: draft, From: built.From, Rcpt: built.Rcpt, Date: built.Date}
+		Updated: time.Now(), Draft: draft, From: built.From, Rcpt: built.Rcpt, Date: built.Date, Bcc: built.Bcc}
 	if built.Fallback != 0 {
 		j.Fallback = string(built.Fallback)
 		s.logger.Printf("%s: send_charset %s: %q cannot be encoded; sending as UTF-8", id, s.cfg.Charset, built.Fallback)
@@ -592,7 +595,7 @@ func (s *Sender) process(id mailcore.SendJobID) {
 		}
 		fallthrough
 	case stateNames[mailcore.SendSent]:
-		sent, err := s.cfg.Saver.SaveSent(s.ctx, j.Account, raw, j.Date)
+		sent, err := s.cfg.Saver.SaveSent(s.ctx, j.Account, SentCopy(raw, j.Bcc), j.Date)
 		if err != nil {
 			err = s.stageErr(StageSave, err)
 			// 送信は済んでいるので、再送はしない

@@ -112,7 +112,7 @@ Submit → queued → sending → sent (accepted by SMTP) → saved (saved to Se
 ```
 
 - A job is `StateDir/<ID>/job.json` (state) and `message.eml` (the bytes to send). job.json is written atomically. Resending
-  and saving to Sent use the same message.eml. When saved, message.eml is deleted and job.json is kept to prevent sending twice.
+  uses the same message.eml; the copy saved to Sent is message.eml plus a Bcc header (`bcc_header` in job.json). When saved, message.eml is deleted and job.json is kept to prevent sending twice.
 - The job ID is made from the draft ID if there is one, otherwise from the draft content (SHA-256). The Message-ID header is
   also made from the ID. If a job with the same ID exists, Submit does not create a new one (a double press of send, resending
   after completion, resending after restart: none of them send).
@@ -127,7 +127,7 @@ Submit → queued → sending → sent (accepted by SMTP) → saved (saved to Se
 
 ### Messages
 
-- From / To / Cc / Reply-To. Bcc is not written to the header, only to the envelope recipients. Duplicate recipients are removed.
+- From / To / Cc / Reply-To. Bcc is not written to the header of the message sent, only to the envelope recipients and to the copy in Sent. Duplicate recipients are removed.
 - The importance (`Importance`, `Priority`, `X-Priority`) and the read-receipt request (`Disposition-Notification-To`) are written only when the draft has them.
 - Subjects and names are RFC 2047. The body is text/plain. The charset is UTF-8 (quoted-printable for ASCII only, otherwise
   base64), or with the account's `send_charset = "iso-2022-jp"`, ISO-2022-JP (7bit; a message with characters it cannot

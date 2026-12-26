@@ -170,6 +170,16 @@ func TestMailboxIDs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// 設定に無いアカウントの ID（id を変えた後の古い記録）は ErrNoAccount、あるアカウントなら違う
+		_, err = c.List(ctx, "gone:x1", mailcore.ListQuery{})
+		kindIs(t, err, mailcore.KindNotFound)
+		_, merr := c.Message(ctx, "gone:x1#1.12")
+		if !errors.Is(err, mailcore.ErrNoAccount) || !errors.Is(merr, mailcore.ErrNoAccount) {
+			t.Errorf("missing account: %v / %v", err, merr)
+		}
+		if _, err = c.List(ctx, "home:x1", mailcore.ListQuery{}); err == nil || errors.Is(err, mailcore.ErrNoAccount) {
+			t.Errorf("missing mailbox: %v", err)
+		}
 		_, err = c.CreateMailbox(ctx, "home", "", "仕事")
 		kindIs(t, err, mailcore.KindExists)
 		_, err = c.CreateMailbox(ctx, "home", "", "a\r\nb")

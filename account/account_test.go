@@ -2,6 +2,8 @@ package account
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/ge-editor/gemailclient/internal/imaptest"
 	"github.com/ge-editor/gemailclient/mailcore"
+	"github.com/ge-editor/gemailclient/mailcore/compose"
 )
 
 func writeConfig(t *testing.T, s string) string {
@@ -202,7 +205,8 @@ security = "none"
 	}
 	s := b.Senders["home"]
 	job, err := s.Submit(ctx, mailcore.Draft{Account: "home", From: accts[0].Address,
-		To: []mailcore.Address{{Address: "alice@example.com"}}, Subject: "送信テスト", Body: "本文\n"}, draftID)
+		To: []mailcore.Address{{Address: "alice@example.com"}}, Cc: []mailcore.Address{{Address: "carol@example.com"}},
+		Bcc: []mailcore.Address{{Name: "秘密", Address: "hidden@example.org"}}, Subject: "送信テスト", Body: "本文\n"}, draftID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,15 +225,40 @@ security = "none"
 		time.Sleep(20 * time.Millisecond)
 	}
 	sb.mu.Lock()
-	n := len(sb.msgs)
+	msgs := sb.msgs
 	sb.mu.Unlock()
-	if n != 1 {
-		t.Fatalf("smtp got %d", n)
+	if len(msgs) != 1 {
+		t.Fatalf("smtp got %d", len(msgs))
+	}
+	if l := strings.ToLower(msgs[0]); strings.Contains(l, "bcc:") || strings.Contains(l, "hidden@") {
+		t.Errorf("Bcc in the sent message:\n%s", msgs[0])
 	}
 	// 送信済み（無かったので Sent を作った）に \Seen で保存され、その ID が job.Sent
 	sum, err := b.Core.Summaries(ctx, []mailcore.MessageID{job.Sent})
 	if err != nil || len(sum) != 1 || sum[0].Envelope.Subject != "送信テスト" || !sum[0].Has(mailcore.FlagSeen) {
 		t.Fatalf("sent %+v %v", sum, err)
+	}
+	// 送信済みの写しには Cc と Bcc の宛先が残る
+	env := sum[0].Envelope
+	if len(env.Cc) != 1 || env.Cc[0].Address != "carol@example.com" ||
+		len(env.Bcc) != 1 || env.Bcc[0] != (mailcore.Address{Name: "秘密", Address: "hidden@example.org"}) {
+		t.Errorf("sent copy: Cc %+v Bcc %+v", env.Cc, env.Bcc)
+	}
+	// 送信済みのメールからの返信・全員に返信・転送に、Bcc の宛先は入らない（宛先にも本文にも）
+	cp := compose.New(compose.Options{Core: b.Core, TempDir: t.TempDir()})
+	reply, err1 := cp.ReplyDraft(ctx, job.Sent, false)
+	all, err2 := cp.ReplyDraft(ctx, job.Sent, true)
+	fwd, err3 := cp.ForwardDraft(ctx, job.Sent)
+	if err := errors.Join(err1, err2, err3); err != nil {
+		t.Fatal(err)
+	}
+	if len(all.Cc) != 1 || all.Cc[0].Address != "carol@example.com" {
+		t.Errorf("reply all Cc %+v", all.Cc)
+	}
+	for _, d := range []mailcore.Draft{reply, all, fwd} {
+		if s := fmt.Sprintf("%+v", d); strings.Contains(s, "hidden@") || strings.Contains(s, "秘密") {
+			t.Errorf("Bcc in the draft %s", s)
+		}
 	}
 	sent, _ := b.Core.SpecialMailbox(ctx, "home", mailcore.UseSent)
 	if sum[0].Mailbox != sent {

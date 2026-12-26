@@ -113,7 +113,8 @@ Submit → queued → sending → sent（SMTP が受理）→ saved（送信済�
 ```
 
 - ジョブは `StateDir/<ID>/job.json`（状態）と `message.eml`（送るバイト列）。job.json は原子的に
-  書く。再送でも送信済み保存でも同じ message.eml を使う。saved になったら message.eml を消し、
+  書く。再送でも同じ message.eml を使い、送信済みには、それに
+  Bcc ヘッダ（job.json の `bcc_header`）を足した写しを保存する。saved になったら message.eml を消し、
   job.json は二重送信の防止のために残す。
 - ジョブの ID は、下書きの ID があればそれから、無ければ下書きの内容から作る（SHA-256）。
   Message-ID ヘッダも ID から作る。同じ ID のジョブがあれば Submit は新しく作らない
@@ -130,7 +131,7 @@ Submit → queued → sending → sent（SMTP が受理）→ saved（送信済�
 
 ### メッセージ
 
-- From / To / Cc / Reply-To。Bcc はヘッダに書かずエンベロープの宛先にだけ入れる。宛先は重複を除く。
+- From / To / Cc / Reply-To。Bcc は送るメッセージのヘッダに書かずエンベロープの宛先にだけ入れ、送信済みの写しにだけ書く。宛先は重複を除く。
 - 重要度（`Importance`・`Priority`・`X-Priority`）と開封通知の要求（`Disposition-Notification-To`）は、下書きにあるときだけ書く。
 - 件名・名前は RFC 2047。本文は text/plain。文字コードは UTF-8（ASCII だけなら quoted-printable、それ以外は
   base64）か、アカウントの `send_charset = "iso-2022-jp"` なら ISO-2022-JP（7bit。表せない文字があればそのメールだけ

@@ -413,6 +413,10 @@ func (l *Leaf) Reload() {
 			if gen != l.gen {
 				return
 			}
+			if search == "" && errors.Is(err, mailcore.ErrNoAccount) {
+				l.forgetMailbox()
+				return
+			}
 			l.loading = false
 			l.loadErr = err
 			if err == nil {
@@ -430,6 +434,14 @@ func (l *Leaf) Reload() {
 			}
 		}
 	})
+}
+
+// forgetMailbox は表示するメールボックスを無しに戻す（「メールボックスを選んでください」を出す）。
+// 前回の画面の記録や設定の読み直しで、今の設定に無いアカウントのメールボックスを指していたときに使う。
+func (l *Leaf) forgetMailbox() {
+	l.mailbox, l.title = "", ""
+	l.reset()
+	l.subscribe()
 }
 
 // reselect は selected の ID の行を選ぶ。
