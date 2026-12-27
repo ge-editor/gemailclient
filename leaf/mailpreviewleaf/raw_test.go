@@ -98,7 +98,7 @@ func TestBodyPrefixFetch(t *testing.T) {
 	}
 }
 
-// メール全体を .eml に保存する：C-c C-s、添付の行の外で M-s（空で Enter）、添付の無いメールで M-s。
+// メール全体を .eml に保存する：mail-save-eml と、添付の行の外で C-c C-s（番号を空で Enter）。
 func TestSaveEML(t *testing.T) {
 	e, text, _ := setup(t)
 	dir := t.TempDir()
@@ -110,8 +110,7 @@ func TestSaveEML(t *testing.T) {
 	e.Until(l, "message", func() bool { return l.msg != nil })
 	path := filepath.Join(dir, "a.eml")
 	e.Prompt.Answers = []string{path}
-	l.DispatchKey(leaftest.Key("Ctrl+C"))
-	l.DispatchKey(leaftest.Key("Ctrl+S"))
+	l.SaveEML()
 	e.Until(l, "saved", func() bool { b, _ := os.ReadFile(path); return string(b) == e.Core.Mail(text).Raw })
 	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
 		t.Errorf("mode %v", st.Mode())
@@ -119,12 +118,13 @@ func TestSaveEML(t *testing.T) {
 	if !strings.Contains(strings.Join(e.Core.Calls(), "\n"), "OpenRaw "+string(text)) {
 		t.Errorf("not fetched in full")
 	}
-	// 添付の行の外で M-s：番号を聞き、空なら .eml
+	// 添付の行の外で C-c C-s：番号を聞き、空なら .eml
 	l.GotoLine(0, 0)
 	path2 := filepath.Join(dir, "b.eml")
 	e.Prompt.Answers = []string{"", path2}
-	l.DispatchKey(leaftest.Key("Alt+s"))
-	e.Until(l, "saved by M-s", func() bool { _, err := os.Stat(path2); return err == nil })
+	l.DispatchKey(leaftest.Key("Ctrl+C"))
+	l.DispatchKey(leaftest.Key("Ctrl+S"))
+	e.Until(l, "saved by C-c C-s", func() bool { _, err := os.Stat(path2); return err == nil })
 	if a := e.Prompt.Asked; len(a) < 2 || !strings.Contains(a[len(a)-2], "空で Enter ならメール全体を .eml") || !strings.HasPrefix(a[len(a)-1], ".eml の保存先: [") || !strings.HasSuffix(a[len(a)-1], "/見積書の送付.eml]") {
 		t.Errorf("asked %q", a)
 	}

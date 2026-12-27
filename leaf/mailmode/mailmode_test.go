@@ -53,7 +53,7 @@ func TestAnalyze(t *testing.T) {
 		"> 引用",                   // 7
 		"> > 二重",                 // 8
 		">>> 三重",                 // 9
-		"-- 添付（Alt+s で保存） --",    // 10
+		"-- 添付（C-c C-s で保存） --",  // 10
 		"-- ",                    // 11
 		"山田",                     // 12
 	}, "\n")
@@ -64,8 +64,8 @@ func TestAnalyze(t *testing.T) {
 		"2:Cc:": KeyHeader, "3:next@example.jp": KeyAddress,
 		"4:Subject:": KeyHeader, "4:見積もりの件": KeySubject,
 		"7:> 引用": KeyQuote1, "8:> > 二重": KeyQuote2, "9:>>> 三重": KeyQuote3,
-		"10:-- 添付（Alt+s で保存） --": KeySeparator,
-		"11:-- ":                 KeySignature, "12:山田": KeySignature,
+		"10:-- 添付（C-c C-s で保存） --": KeySeparator,
+		"11:-- ":                   KeySignature, "12:山田": KeySignature,
 	}
 	for k, v := range want {
 		if got[k] != v {

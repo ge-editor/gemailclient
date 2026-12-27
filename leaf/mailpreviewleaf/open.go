@@ -25,7 +25,7 @@ const openKeep = 12 * time.Hour
 // risky は実行できるファイルかもしれなければ true。
 func risky(name string, head []byte) bool { return ui.Risky(name, head) }
 
-// OpenAttachment（Alt+o）はカーソルの行の添付を開く。本文の HTML のパートなら表示用に作り直して
+// OpenAttachment（C-c C-o）はカーソルの行の添付を開く。本文の HTML のパートなら表示用に作り直して
 // ブラウザで開く（browser.go）。添付の行でなければ ge と同じくカーソルの URL を開く。添付は状態ディレクトリの open/ に取り出し（0600）、xdg-open に渡す。
 // 実行できるファイルかもしれないときは確かめる。
 func (l *Leaf) OpenAttachment() {

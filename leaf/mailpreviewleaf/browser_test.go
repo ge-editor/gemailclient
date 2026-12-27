@@ -47,7 +47,7 @@ func captureOpener(t *testing.T) *[]string {
 	return &opened
 }
 
-// HTML のパートは添付の後に出て、Alt+o は表示用の HTML と cid の画像をブラウザに渡し、Alt+s は元のまま保存する。
+// HTML のパートは添付の後に出て、C-c C-o は表示用の HTML と cid の画像をブラウザに渡し、C-c C-s は元のまま保存する。
 func TestHTMLPart(t *testing.T) {
 	setImages(t, false)
 	e, plain, _ := setup(t)
@@ -63,7 +63,8 @@ func TestHTMLPart(t *testing.T) {
 	}
 
 	gotoPart(t, l, 2)
-	l.DispatchKey(leaftest.Key("Alt+o"))
+	l.DispatchKey(leaftest.Key("Ctrl+C"))
+	l.DispatchKey(leaftest.Key("Ctrl+O"))
 	e.Until(l, "opened", func() bool { return len(*opened) == 1 })
 	p := (*opened)[0]
 	if filepath.Base(p) != "message.html" || !strings.HasPrefix(p, filepath.Join(e.StateDir, "open")+string(filepath.Separator)) {
@@ -90,7 +91,8 @@ func TestHTMLPart(t *testing.T) {
 
 	// attachment の HTML は通常の添付：元のまま開く
 	gotoPart(t, l, 1)
-	l.DispatchKey(leaftest.Key("Alt+o"))
+	l.DispatchKey(leaftest.Key("Ctrl+C"))
+	l.DispatchKey(leaftest.Key("Ctrl+O"))
 	e.Until(l, "attached", func() bool { return len(*opened) == 2 })
 	if b, _ := os.ReadFile((*opened)[1]); string(b) != "<script>attached</script>" || filepath.Base((*opened)[1]) != "report.html" {
 		t.Errorf("attached %s %q", (*opened)[1], b)

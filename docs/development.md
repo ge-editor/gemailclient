@@ -20,6 +20,8 @@ go build -o bin/imapprovider ./cmd/imapprovider
 
 - go.work は手元の ge のソースを使う。go.work なし（`GOWORK=off`）では leaf/go.mod に書いた公開版の ge のモジュールを使う。
   両方で通ることを確かめる。
+- ge-dev にモジュールが増えたら（ビルドで `cannot find module providing package github.com/ge-editor/…`）、
+  `scripts/gen-gowork.sh` で go.work を作り直す。
 - `cmd/gemail/build.sh` は ge の main パッケージを必要とするので、go.work に ge のソースが要る。
 - go-imap v2 はフォーク（github.com/ge-editor/go-imap）を `replace` で使う。差し替え方は
   [imapprovider.md](imapprovider.md) の「go-imap のフォーク」。
@@ -34,6 +36,7 @@ go vet ./... && go test -race ./...                        # ルート
 LANG=C go test ./...                                       # ロケールに依らないこと
 GEMAIL_DOVECOT_IT=1 go test -race ./maildir ./imapprovider ./backend/imapclient ./mailcore/core
 cmd/gemail/build.sh /tmp/gemail-check                      # ビルドできること
+cmd/gemail/check-keys.sh                                   # メールの窓のキーが ge のキーに奪われないこと
 ```
 
 - テストはすべて 127.0.0.1 の模擬サーバー（`internal/mockpop3`、go-smtp の server、自前の IMAP Provider）か、

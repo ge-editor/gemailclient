@@ -125,6 +125,9 @@ func DefaultKeys(km *keychord.RootNode, l *Leaf) {
 	ui.BindKeys(km, l.defs)
 }
 
+// BoundKeys はこの窓が割り当てるキー（ge のキーとの衝突の確認用）。
+func BoundKeys() []string { return ui.BoundKeys((&Leaf{}).keyDefs()) }
+
 // keyDefs は本文の窓のキーの表（割り当て・キー案内行・全キーの一覧のもと）。Fn の無いものは
 // ge の editorleaf のキーで、一覧に代表的なものだけ載せる。
 func (l *Leaf) keyDefs() []ui.KeyDef {
@@ -134,9 +137,8 @@ func (l *Leaf) keyDefs() []ui.KeyDef {
 		{Keys: []string{"Alt+f", "Ctrl+C Ctrl+F"}, Label: "key.forward", Hint: true, Fn: func() { l.Compose(mailcore.DraftForward) }},
 		{Keys: []string{"Alt+n"}, Label: "key.new", Fn: func() { l.Compose(mailcore.DraftNew) }},
 		{Keys: []string{"Space"}, Label: "preview.key.halfpage", Hint: true, Fn: func() { l.MoveViewHalfForward() }},
-		{Keys: []string{"Alt+o"}, Label: "preview.key.open", Hint: true, Fn: l.OpenAttachment}, // 添付の行でなければ ge と同じく URL を開く
-		{Keys: []string{"Alt+s"}, Label: "preview.key.save", Hint: true, Fn: l.SaveAttachment},
-		{Keys: []string{"Ctrl+C Ctrl+S"}, Label: "preview.key.saveeml", Fn: l.SaveEML},
+		{Keys: []string{"Ctrl+C Ctrl+O"}, Label: "preview.key.open", Hint: true, Fn: l.OpenAttachment}, // 添付の行でなければ ge と同じく URL を開く
+		{Keys: []string{"Ctrl+C Ctrl+S"}, Label: "preview.key.save", Hint: true, Fn: l.SaveAttachment},
 		{Keys: []string{"Alt+t"}, Label: "preview.key.html", Hint: true, Fn: l.ToggleHTML},
 		{Keys: []string{"Alt+h"}, Label: "preview.key.headers", Hint: true, Fn: l.ToggleHeaders},
 		{Keys: []string{"Ctrl+C Ctrl+U"}, Label: "preview.key.unread", Fn: l.MarkUnread}, // M-u は ge のマーク一覧
@@ -829,7 +831,7 @@ func (l *Leaf) content() (name, text string) {
 			l.attRows[rows] = i
 			add(s)
 			if isImg && im.Path != "" && !l.inlined[i] {
-				l.attRows[rows] = i // 画像の上でも Alt+s・Alt+o が使える
+				l.attRows[rows] = i // 画像の上でも C-c C-s・C-c C-o が使える
 				add(mailmode.ImageLine(oneLine(name), im.Path))
 			}
 		}

@@ -46,26 +46,28 @@ func (minibuffer) Confirm(prompt string, yes func()) {
 	})
 }
 
-// BindLineEditing は 1 行の入力欄の基本的な編集キーを付ける（ge の
-// KeysetMinibufferCommon は ge の main パッケージにあって使えないので、よく使うものだけ）。
-// 割り当てのない文字キーは editorleaf が入力する。
-func BindLineEditing(km *keychord.RootNode, e *editorleaf.Editorleaf) {
-	km.Bind("Left").Do(e.MoveCursorBackward)
-	km.Bind("Ctrl+B").Do(e.MoveCursorBackward)
-	km.Bind("Right").Do(e.MoveCursorForward)
-	km.Bind("Ctrl+F").Do(e.MoveCursorForward)
-	km.Bind("Home").Do(e.MoveCursorBeginningOfLine)
-	km.Bind("Ctrl+A").Do(e.MoveCursorBeginningOfLine)
-	km.Bind("End").Do(e.MoveCursorEndOfLine)
-	km.Bind("Ctrl+E").Do(e.MoveCursorEndOfLine)
-	km.Bind("Backspace").Do(e.DeleteRuneBackward)
-	km.Bind("Ctrl+H").Do(e.DeleteRuneBackward)
-	km.Bind("Delete").Do(e.DeleteRune)
-	km.Bind("Ctrl+D").Do(e.DeleteRune)
-	km.Bind("Ctrl+K").Do(e.KillLine)
-	km.Bind("Ctrl+U").Do(e.BackwardKillLine)
-	km.Bind("Ctrl+Y").Do(e.Yank)
-	km.Bind("Ctrl+X", "i").Do(e.YankFromClipboard)
-	km.Bind("Alt+f").Do(e.MoveCursorNextWord)
-	km.Bind("Alt+b").Do(e.MoveCursorPreviousWord)
+// lineEditing は 1 行の入力欄の基本的な編集キー（ge の KeysetMinibufferCommon は ge の main パッケージに
+// あって使えないので、よく使うものだけ。キーは ge と同じにする。M-b は ge がどこでも Explorer の
+// 切り替えに使うので、入力欄には届かない）。
+func lineEditing(e *editorleaf.Editorleaf) []KeyDef {
+	return []KeyDef{
+		{Keys: []string{"Left", "Ctrl+B"}, Fn: e.MoveCursorBackward},
+		{Keys: []string{"Right", "Ctrl+F"}, Fn: e.MoveCursorForward},
+		{Keys: []string{"Home", "Ctrl+A"}, Fn: e.MoveCursorBeginningOfLine},
+		{Keys: []string{"End", "Ctrl+E"}, Fn: e.MoveCursorEndOfLine},
+		{Keys: []string{"Backspace", "Ctrl+H"}, Fn: e.DeleteRuneBackward},
+		{Keys: []string{"Delete", "Ctrl+D"}, Fn: e.DeleteRune},
+		{Keys: []string{"Ctrl+K"}, Fn: e.KillLine},
+		{Keys: []string{"Ctrl+U"}, Fn: e.BackwardKillLine},
+		{Keys: []string{"Ctrl+Y"}, Fn: e.Yank},
+		{Keys: []string{"Ctrl+X i"}, Fn: e.YankFromClipboard},
+		{Keys: []string{"Shift+Right"}, Fn: e.MoveCursorNextWord},
+		{Keys: []string{"Shift+Left"}, Fn: e.MoveCursorPreviousWord},
+	}
 }
+
+// BindLineEditing は 1 行の入力欄の基本的な編集キーを付ける。割り当てのない文字キーは editorleaf が入力する。
+func BindLineEditing(km *keychord.RootNode, e *editorleaf.Editorleaf) { BindKeys(km, lineEditing(e)) }
+
+// LineEditingKeys は BindLineEditing が割り当てるキー（ge のキーとの衝突の確認用）。
+func LineEditingKeys() []string { return BoundKeys(lineEditing(nil)) }

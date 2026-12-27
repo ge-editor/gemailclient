@@ -178,9 +178,8 @@ Keys of the message window
   M-f / C-c C-f         forward
   M-n                   new
   Space                 half page down
-  M-o                   open attachment / URL
-  M-s                   save attachment
-  C-c C-s               save the whole mail as .eml
+  C-c C-o               open attachment / URL
+  C-c C-s               save attachment / .eml
   M-t                   HTML / text
   M-h                   all headers
   C-c C-u               mark unread
@@ -233,8 +232,8 @@ Keys of the compose window
   C-x C-s               save draft
   C-c C-k               discard
   C-c C-a               attach
-  M-o                   open attachment (Attach: line; elsewhere a URL)
-  M-s                   save the attachment elsewhere (Attach: line)
+  C-c C-o               open attachment (Attach: line; elsewhere a URL)
+  C-c C-s               save the attachment elsewhere (Attach: line)
   C-c Tab / F3          complete the address
   C-c C-r               group
   C-c C-w               signature

@@ -12,7 +12,7 @@
 //	C-c C-c             送信（確かめる）
 //	C-x C-s             ファイルに保存し、Drafts にも保存
 //	C-c C-a             ファイルを添付（ge の C-x C-f と同じ選び方。Attach: の行を足す）
-//	Alt+o / Alt+s       Attach: の行のファイルを開く / 別の場所に保存
+//	C-c C-o / C-c C-s   Attach: の行のファイルを開く / 別の場所に保存
 //	C-c C-w             署名を選んで入れる（入っている署名は入れ替える）
 //	C-c C-k             作成をやめる（確かめる）
 //
@@ -266,6 +266,9 @@ func DefaultKeys(km *keychord.RootNode, l *Leaf) {
 	ui.BindKeys(km, l.defs)
 }
 
+// BoundKeys はこの窓が割り当てるキー（ge のキーとの衝突の確認用）。
+func BoundKeys() []string { return ui.BoundKeys((&Leaf{}).keyDefs()) }
+
 // keyDefs は作成の窓のキーの表（割り当て・キー案内行・全キーの一覧のもと）。
 func (l *Leaf) keyDefs() []ui.KeyDef {
 	return []ui.KeyDef{
@@ -273,8 +276,8 @@ func (l *Leaf) keyDefs() []ui.KeyDef {
 		{Keys: []string{"Ctrl+X Ctrl+S"}, Label: "compose.key.save", Hint: true, Fn: l.SaveDraft},
 		{Keys: []string{"Ctrl+C Ctrl+K"}, Label: "compose.key.discard", Hint: true, Fn: l.Discard},
 		{Keys: []string{"Ctrl+C Ctrl+A"}, Label: "compose.key.attach", Hint: true, Fn: l.Attach},
-		{Keys: []string{"Alt+o"}, Label: "compose.key.openatt", Fn: l.OpenAttached},
-		{Keys: []string{"Alt+s"}, Label: "compose.key.saveatt", Fn: l.SaveAttached},
+		{Keys: []string{"Ctrl+C Ctrl+O"}, Label: "compose.key.openatt", Fn: l.OpenAttached},
+		{Keys: []string{"Ctrl+C Ctrl+S"}, Label: "compose.key.saveatt", Fn: l.SaveAttached},
 		{Keys: []string{"Ctrl+C Tab", "F3"}, Label: "compose.key.complete", Hint: true, Fn: l.Complete},
 		{Keys: []string{"Ctrl+C Ctrl+R"}, Label: "compose.key.group", Hint: true, Fn: l.InsertGroup}, // アドレス帳のタグの全員を宛先に
 		{Keys: []string{"Ctrl+C Ctrl+W"}, Label: "compose.key.signature", Hint: true, Fn: l.InsertSignature},
@@ -292,7 +295,7 @@ func (l *Leaf) keyDefs() []ui.KeyDef {
 func (l *Leaf) hints() []ui.Hint {
 	hs := ui.Hints(l.defs)
 	if l.onAttachLine() {
-		hs = append([]ui.Hint{{Key: "M-o", Label: i18n.T("compose.hint.openatt")}, {Key: "M-s", Label: i18n.T("compose.hint.saveatt")}}, hs...)
+		hs = append([]ui.Hint{{Key: "C-c C-o", Label: i18n.T("compose.hint.openatt")}, {Key: "C-c C-s", Label: i18n.T("compose.hint.saveatt")}}, hs...)
 	}
 	return hs
 }
@@ -855,7 +858,7 @@ func (l *Leaf) attachAtCursor() (string, bool) {
 	return p, true
 }
 
-// OpenAttached（Alt+o）は Attach: の行のファイルを開く（実行できるファイルかもしれなければ
+// OpenAttached（C-c C-o）は Attach: の行のファイルを開く（実行できるファイルかもしれなければ
 // 確かめる）。Attach: の行でなければ ge と同じくカーソルの URL を開く。
 func (l *Leaf) OpenAttached() {
 	path, ok := l.attachAtCursor()
@@ -903,7 +906,7 @@ func saveStart(name string) string {
 	return ui.TildePath(filepath.Join(dir, name), false)
 }
 
-// SaveAttached（Alt+s）は Attach: の行のファイルを別の場所に写す。保存先は ge の C-x C-f と
+// SaveAttached（C-c C-s）は Attach: の行のファイルを別の場所に写す。保存先は ge の C-x C-f と
 // 同じミニバッファで選ぶ（"/" で終わるディレクトリなら同じ名前で入れる）。同じ名前のファイルが
 // あれば上書きするか確かめる。
 func (l *Leaf) SaveAttached() {

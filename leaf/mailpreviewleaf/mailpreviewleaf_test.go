@@ -127,7 +127,7 @@ func TestSaveAttachmentAndEvents(t *testing.T) {
 	l := newLeaf(t, e)
 	l.Show(text)
 	e.Until(l, "message", func() bool { return l.msg != nil })
-	// 添付の行にカーソルを置いて Alt+s
+	// 添付の行にカーソルを置いて C-c C-s
 	row := -1
 	for i, s := range l.Lines() {
 		if strings.HasPrefix(s, "[1] 見積書.pdf") {
@@ -136,7 +136,8 @@ func TestSaveAttachmentAndEvents(t *testing.T) {
 	}
 	l.GotoLine(row, 0)
 	e.Prompt.Answers = []string{filepath.Join(dir, "見積書.pdf")}
-	l.DispatchKey(leaftest.Key("Alt+s"))
+	l.DispatchKey(leaftest.Key("Ctrl+C"))
+	l.DispatchKey(leaftest.Key("Ctrl+S"))
 	path := filepath.Join(dir, "見積書.pdf")
 	e.Until(l, "saved", func() bool { b, _ := os.ReadFile(path); return string(b) == "%PDF-1.4 dummy" })
 	// 既にあれば確かめる（いいえなら書かない）
@@ -211,7 +212,7 @@ func TestDefaultKeysValid(t *testing.T) {
 	}
 }
 
-// Alt+o：添付の行なら状態ディレクトリの open/ に取り出して（0600）開く。実行できるファイル
+// C-c C-o：添付の行なら状態ディレクトリの open/ に取り出して（0600）開く。実行できるファイル
 // かもしれなければ確かめる。xdg-open が無ければ理由を出す。
 func TestOpenAttachment(t *testing.T) {
 	e, text, _ := setup(t)
@@ -236,7 +237,8 @@ func TestOpenAttachment(t *testing.T) {
 		for row := range l.attRows {
 			l.GotoLine(row, 0)
 		}
-		l.DispatchKey(leaftest.Key("Alt+o"))
+		l.DispatchKey(leaftest.Key("Ctrl+C"))
+		l.DispatchKey(leaftest.Key("Ctrl+O"))
 	}
 	open(text)
 	e.Until(l, "opened", func() bool { return len(opened) == 1 })
@@ -262,7 +264,7 @@ func TestOpenAttachment(t *testing.T) {
 	}
 	// xdg-open が無い
 	Opener = func(string) error {
-		return errors.New("xdg-open がありません（添付は Alt+s で保存できます）")
+		return errors.New("xdg-open がありません（添付は C-c C-s で保存できます）")
 	}
 	open(text)
 	e.Until(l, "error", func() bool { return strings.Contains(e.LastEcho(), "xdg-open がありません") })

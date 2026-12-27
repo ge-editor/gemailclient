@@ -170,7 +170,7 @@ shown in the minibuffer, not in a buffer ("Key hint row" below).
   exist, so they do not appear (same as ge's unnamed).
 - `keys/`, `reports/` and `contacts-list/` in the state directory, written by earlier versions, are deleted once when the
   configuration is first read after startup (no other directories are touched).
-- The display of the message and compose windows (`preview/`, `compose/`), attachments opened with M-o (`open/`), images
+- The display of the message and compose windows (`preview/`, `compose/`), attachments opened with C-c C-o (`open/`), images
   (`images/`) and drafts still need files, so they stay as they are.
 
 #### Languages (i18n)
@@ -555,9 +555,9 @@ A read-only buffer: headers (From, To, Cc, Bcc, Date, Subject, flag and answered
 | ge's editorleaf keys | movement, scrolling (C-v, PgDn …), search, selection and copy (M-w), opening URLs |
 | Space | half page down |
 | M-h / M-t | show all headers / toggle between HTML-as-text and text/plain |
-| M-s | save an attachment (the one on the cursor line; elsewhere it asks for a number, and Enter with nothing saves the whole message as .eml; without attachments, the whole message as .eml. The destination is chosen as with ge's C-x C-f; a directory keeps the original name; overwriting is confirmed) |
-| C-c C-s | save the whole raw message as .eml (ESC x `mail-save-eml`; default name from the subject, 0600, reads all without a limit). In the raw buffer `*原文: subject*`, ESC x `mail-save-eml` saves that message |
-| M-o | open the attachment on the cursor line; an HTML part of the body opens in the external browser (see "HTML parts" below). Attachments are extracted to `open/<random>/` in the state directory as 0600 and passed to xdg-open (confirmation if it may be executable). Off an attachment line, opens a URL as in ge |
+| C-c C-s | save an attachment (the one on the cursor line; elsewhere it asks for a number, and Enter with nothing saves the whole message as .eml; without attachments, the whole message as .eml. The destination is chosen as with ge's C-x C-f; a directory keeps the original name; overwriting is confirmed) |
+| ESC x `mail-save-eml` | save the whole raw message as .eml (asks for the destination at once, with or without attachments; default name from the subject, 0600, reads all without a limit). In the raw buffer `*原文: subject*`, ESC x `mail-save-eml` saves that message |
+| C-c C-o | open the attachment on the cursor line; an HTML part of the body opens in the external browser (see "HTML parts" below). Attachments are extracted to `open/<random>/` in the state directory as 0600 and passed to xdg-open (confirmation if it may be executable). Off an attachment line, opens a URL as in ge |
 | C-c C-u / ! C-c C-t / Delete C-c C-d | mark unread / toggle flag / delete |
 | C-_ (C-/) | undo moving messages (same as z in the list window; also brings back a message deleted here) |
 | M-r / M-a / M-f C-c C-f / M-n | reply, reply all, forward, new (same keys as the list window) |
@@ -569,8 +569,8 @@ A read-only buffer: headers (From, To, Cc, Bcc, Date, Subject, flag and answered
 HTML parts: the text/html of the body is listed after the attachments, as in `[3] message.html (12K) text/html` (with the name
 given in the mail, otherwise `message.html`, `message-2.html`; `Message.BodyParts`). A text/plain part that is not the one shown
 as the body (such as a footer after the HTML) is listed too, as `message.txt`. Neither is attached when forwarding.
-- M-s saves it like an attachment: the original data with only the transfer encoding removed (the charset is not changed).
-- M-o writes an HTML rebuilt for viewing (`mailcore/htmlsafe`) and its `cid:` images to `open/<random>/` as `message.html`,
+- C-c C-s saves it like an attachment: the original data with only the transfer encoding removed (the charset is not changed).
+- C-c C-o writes an HTML rebuilt for viewing (`mailcore/htmlsafe`) and its `cid:` images to `open/<random>/` as `message.html`,
   `image-1.png` and so on, and passes it to xdg-open (the default browser of the system). `cid:` is looked up in the
   `multipart/related` nearest to the HTML first (`Message.PartByCID`). Files older than 12 hours are deleted at the next opening.
 - The rebuilt HTML has scripts, iframes, form targets, meta refresh and remote and local references removed, and a
@@ -594,6 +594,11 @@ marks the message read (`\Seen` through Core); the cursor alone does not. text/h
 images as `[画像: alt]`. External images and scripts are never loaded. C-x k does not close the message buffer (C-x 0 closes
 the window).
 
+Key change (2026-12-27): ge now takes M-o (next window of the same type), M-s (Explorer search) and M-b (Explorer toggle)
+before any window, so opening an attachment moved from M-o to C-c C-o (the same key as ge's "open URL") and saving from M-s to
+C-c C-s (shared with saving as .eml, which it did alone before); the compose window likewise. Word movement in one-line prompts
+moved from M-b and M-f to S-Left and S-Right, as in ge. `cmd/gemail/check-keys.sh` checks for key conflicts with ge.
+
 **Embedded images** (only on terminals with Kitty graphics; ge's `gecore/graphics` checks at startup):
 - Attached images (png, jpeg, gif, webp) and images referenced by HTML `<img src="cid:…">` are extracted to `images/<random>/`
   (0700) in the state directory as `number-name` (0600), and an image line `[画像: name](/…/images/…/1-name.png)` is written into
@@ -601,7 +606,7 @@ the window).
   shows that line as an image (resizing etc. use ge's editorleaf image operations). The detector treats only lines pointing under
   `images/` as images (writing the same form in a compose window does not make an image).
 - cid images appear at their position in the HTML; other images below their line in the attachment list (images shown through
-  cid appear only by name in the list). Alt+s and Alt+o on an image line act on that attachment.
+  cid appear only by name in the list). C-c C-s and C-c C-o on an image line act on that attachment.
 - Extracted images are deleted when another message is shown or the window closes. Leftovers older than 12 hours (after a
   crash etc.) are deleted at the next extraction.
 - Images over 20 MiB, with too many pixels (editorleaf's limit `embed.MaxPixels`) or not readable as images are not extracted
@@ -638,14 +643,14 @@ with that From). The account is decided from the current settings and the From a
 | C-c C-c | send (confirmation; saves to the file first if unsaved; the job state is shown on the echo line; `\Answered` / `$Forwarded` on the source) |
 | C-x C-s | save to the file and to Drafts (APPEND to Drafts, the previous draft is deleted) |
 | C-c C-a | attach a file (chosen as with ge's C-x C-f; adds an `Attach:` line at the end of the headers; you can keep choosing; C-g ends) |
-| M-o | on an `Attach:` line, open that file (xdg-open; confirmation if it may be executable). Elsewhere opens a URL as in ge |
-| M-s | on an `Attach:` line, copy that file to another place (destination chosen as with C-x C-f; overwriting is confirmed) |
+| C-c C-o | on an `Attach:` line, open that file (xdg-open; confirmation if it may be executable). Elsewhere opens a URL as in ge |
+| C-c C-s | on an `Attach:` line, copy that file to another place (destination chosen as with C-x C-f; overwriting is confirmed) |
 | C-c C-k | discard (confirmation; deletes the draft file and the saved draft; closes the window if there are others) |
 | C-c Tab / F3 | address completion (address book candidates on To, Cc, Bcc and Reply-To lines, account addresses on the From line; "Address completion" below; ge's LSP completion elsewhere) |
 | C-c C-r | add every member of an address book group (tag) to the recipients ("Address book" below) |
 | C-c C-w | choose a signature to insert, replace or remove ("Automatic values and signatures" below) |
 
-The minibuffer for choosing files (attachments, attachment destinations; also M-s of the message window) works like ge's C-x
+The minibuffer for choosing files (attachments, attachment destinations; also C-c C-s of the message window) works like ge's C-x
 C-f: the contents of the typed path's directory appear in a popupmenu, filtered by the typed name (names starting with it, then
 containing it; case-insensitive; directories end with `/`; names starting with `.` only when you type `.`). ↑↓, C-n, C-p choose,
 Tab completes (entering a directory), Enter goes to the chosen candidate or decides the typed file. Alt+Enter decides the typed
@@ -676,7 +681,7 @@ Bcc. Replies to and forwards of a message you sent from the account it is in (Se
 
 Mail sent with Cc and Bcc keeps both in the copy in Sent, and the message window shows them. Bcc is written only to that copy,
 never to the message sent to the recipients. Replying (to all) to or forwarding a message in Sent does not put the Bcc
-recipients in the draft. The raw view and saving as .eml (C-c C-s) do include Bcc, so anyone given that .eml can see them.
+recipients in the draft. The raw view and saving as .eml do include Bcc, so anyone given that .eml can see them.
 
 A reply gets `Re:`, goes to Reply-To or From (reply all adds everyone but yourself to Cc), gets `In-Reply-To` and `References`,
 and quotes with a heading such as "On 2006-01-02 15:04, Name wrote:" and `> `. A forward gets `Fwd:`, a list of the headers, and
@@ -853,7 +858,7 @@ section says so). All of them ran against our own Provider on 127.0.0.1 with a t
   read-only, answered mark on the original); quitting and starting without arguments restores the draft being written; C-c C-k
   discards, closing the window and deleting the file.
 - **2026-12-20, mail screen, replacement, Mail mode**: `ESC x mail` creates the RootTree `mail`, F6 returns to `main`, and `ESC x
-  mail` again returns without recreating it; the message window is colored by Mail mode (addresses, quote depth, signature); M-o
+  mail` again returns without recreating it; the message window is colored by Mail mode (addresses, quote depth, signature); C-c C-o
   extracts the attachment to `open/` as 0600 and passes it to xdg-open (a stand-in that records its arguments); M-a replaces that
   window with compose (no split); the send confirmation shows recipients, external domains, a forgotten attachment and
   duplicates; quitting and starting without arguments restores the `mail` RootTree and the replacing compose window, and sending

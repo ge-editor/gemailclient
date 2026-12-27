@@ -177,9 +177,8 @@ ESC x のコマンド（この窓で）
   M-f / C-c C-f         転送
   M-n                   新規
   Space                 半ページ送る
-  M-o                   添付・URL を開く
-  M-s                   添付を保存
-  C-c C-s               メール全体を .eml に保存
+  C-c C-o               添付・URL を開く
+  C-c C-s               添付・.eml を保存
   M-t                   HTML・テキスト
   M-h                   全ヘッダ
   C-c C-u               未読にする
@@ -232,8 +231,8 @@ ESC x のコマンド（この窓で）
   C-x C-s               下書き保存
   C-c C-k               破棄
   C-c C-a               添付
-  M-o                   添付を開く（Attach: の行。ほかは URL）
-  M-s                   添付を別の場所に保存（Attach: の行）
+  C-c C-o               添付を開く（Attach: の行。ほかは URL）
+  C-c C-s               添付を別の場所に保存（Attach: の行）
   C-c Tab / F3          宛先の補完
   C-c C-r               グループ
   C-c C-w               署名

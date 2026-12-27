@@ -1,0 +1,76 @@
+// このファイルは ge の main パッケージに overlay で足すテスト（check-keys.sh 参照）。ge には何も書かない。
+package main
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/ge-editor/keychord"
+
+	"github.com/ge-editor/gemailclient/leaf/gemail"
+)
+
+// takenBy は、keys（空白区切り）を打つ途中か終わりで km の動作が呼ばれるなら true。動作を実行せずに
+// 調べるため、km の割り当ての木（keychord.RootNode の root）をたどる。km の前置キーなだけなら、
+// キーは窓にも届くので false。
+func takenBy(t *testing.T, km *keychord.RootNode, keys string) bool {
+	t.Helper()
+	steps := strings.Fields(keys)
+	if keys == "Space" {
+		steps = []string{" "}
+	}
+	node := reflect.ValueOf(km).Elem().FieldByName("root")
+	if !node.IsValid() {
+		t.Fatal("keychord.RootNode has no field root; update zz_gemail_test.go.in")
+	}
+	for _, s := range steps {
+		k, err := keychord.Decode(s)
+		if err != nil {
+			if len(keys) == 1 {
+				return false // 「+」など、keychord で書けない文字キー（ge も割り当てられない）
+			}
+			t.Fatalf("%q: %v", keys, err)
+		}
+		node = node.Elem().FieldByName("Next").MapIndex(reflect.ValueOf(k.KeySpec()))
+		if !node.IsValid() {
+			return false
+		}
+		if !node.Elem().FieldByName("Action").IsNil() {
+			return true
+		}
+	}
+	return false
+}
+
+// メールの窓と入力欄のキーを、ge が先に受け取って奪わない。ge のキーの層は key_dispatcher.go の initKeyLayers。
+func TestMailKeysReachLeaf(t *testing.T) {
+	// 見つける仕組みそのものの確認：ge が使うキーは奪われると分かること
+	if !takenBy(t, rootKey, "Ctrl+X o") || takenBy(t, rootKey, "Ctrl+X") {
+		t.Fatal("takenBy does not work with this version of keychord")
+	}
+	type layer struct {
+		name string
+		km   *keychord.RootNode
+	}
+	first := []layer{{"cancel", cancelKeyOnly}, {"macro", macroKey}, {"global", globalKey}}
+	check := func(window string, keys []string, layers []layer) {
+		if len(keys) == 0 {
+			t.Errorf("%s: no keys", window)
+		}
+		for _, k := range keys {
+			if k == "Ctrl+L" {
+				continue // ge は画面を描き直したうえで窓にも渡す（DoAlso）
+			}
+			for _, l := range layers {
+				if takenBy(t, l.km, k) {
+					t.Errorf("%s: %s is taken by ge (%s keys) and never reaches the window", window, k, l.name)
+				}
+			}
+		}
+	}
+	for window, keys := range gemail.BoundKeys() {
+		check(window, keys, append(first[:len(first):len(first)], layer{"root", rootKey}))
+	}
+	check("prompt", gemail.PromptKeys(), first) // 入力欄は root より先に受け取る
+}

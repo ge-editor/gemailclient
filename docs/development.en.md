@@ -20,6 +20,8 @@ go build -o bin/imapprovider ./cmd/imapprovider
 
 - go.work uses your local ge source. Without go.work (`GOWORK=off`), the published ge modules listed in leaf/go.mod are used.
   Make sure both pass.
+- When ge-dev gains a module (the build says `cannot find module providing package github.com/ge-editor/…`), run
+  `scripts/gen-gowork.sh` again to recreate go.work.
 - `cmd/gemail/build.sh` needs ge's main package, so go.work must contain the ge source.
 - go-imap v2 is used through a fork (github.com/ge-editor/go-imap) with `replace`. How to switch versions: "go-imap fork" in
   [imapprovider.en.md](imapprovider.en.md).
@@ -34,6 +36,7 @@ go vet ./... && go test -race ./...                        # root
 LANG=C go test ./...                                       # independent of the locale
 GEMAIL_DOVECOT_IT=1 go test -race ./maildir ./imapprovider ./backend/imapclient ./mailcore/core
 cmd/gemail/build.sh /tmp/gemail-check                      # it builds
+cmd/gemail/check-keys.sh                                   # ge does not take any key of the mail windows
 ```
 
 - All tests connect only to mock servers on 127.0.0.1 (`internal/mockpop3`, the go-smtp server, our own IMAP Provider) or to

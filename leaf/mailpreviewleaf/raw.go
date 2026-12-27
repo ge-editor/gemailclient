@@ -201,7 +201,7 @@ func emlName(subject string) string {
 	return name + ".eml"
 }
 
-// SaveEML（C-c C-s、M-s で添付の行の外、mail-save-eml）はメール全体の原文（受信したまま）を .eml の
+// SaveEML（C-c C-s で添付が無いか番号を空にしたとき、mail-save-eml）はメール全体の原文（受信したまま）を .eml の
 // ファイルに保存する。保存先はミニバッファで聞く（既定は件名から作った名前、0600）。原文のバッファで
 // ESC x mail-save-eml すると、そのバッファのメールを保存する。
 func (l *Leaf) SaveEML() {

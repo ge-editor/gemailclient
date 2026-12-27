@@ -78,6 +78,17 @@ func BindKeys(km *keychord.RootNode, defs []KeyDef) {
 	}
 }
 
+// BoundKeys は defs のうち、窓が割り当てるキー（説明だけの項目は除く）。
+func BoundKeys(defs []KeyDef) []string {
+	var keys []string
+	for _, d := range defs {
+		if d.Fn != nil {
+			keys = append(keys, d.Keys...)
+		}
+	}
+	return keys
+}
+
 // LetterFunc は BindDefs の文字キーの表を OnText に使える形にする（割り当てのない文字は捨てる）。
 func LetterFunc(letters map[string]func()) func(string) {
 	return func(s string) {

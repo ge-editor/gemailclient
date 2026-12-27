@@ -139,6 +139,9 @@ func DefaultKeys(km *keychord.RootNode, l *Leaf) {
 	l.OnText = ui.LetterFunc(ui.BindDefs(km, l.defs))
 }
 
+// BoundKeys はこの窓が割り当てるキー（ge のキーとの衝突の確認用）。
+func BoundKeys() []string { return ui.BoundKeys((&Leaf{}).keyDefs()) }
+
 // keyDefs は一覧の窓のキーの表（割り当て・キー案内行・全キーの一覧のもと）。案内行には Hint の
 // ものを表の順に、入るだけ出す。利用者が決めた表（docs/leaf.md）のとおりで、表に無いキーは割り当てない。
 func (l *Leaf) keyDefs() []ui.KeyDef {
