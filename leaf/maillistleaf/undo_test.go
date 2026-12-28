@@ -16,7 +16,7 @@ func TestUndoKey(t *testing.T) {
 	jbox := e.Core.AddMailbox("home", "Junk", mailcore.UseJunk)
 	trash := e.Core.AddMailbox("home", "Trash", mailcore.UseTrash)
 	e.Env.Spam = spamtest.New(t, "", 0)
-	r, err := rules.Parse("[[rule]]\n[rule.if]\nsubject = [\"見積\"]\n[rule.then]\nmove = \"見積\"\nflagged = true\n")
+	r, err := rules.Parse("[[rule]]\naccount = \"*\"\n[rule.if]\nsubject = [\"見積\"]\n[rule.then]\nmove = \"見積\"\nflagged = true\n")
 	if err != nil {
 		t.Fatal(err)
 	}

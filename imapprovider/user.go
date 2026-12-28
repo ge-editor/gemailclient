@@ -218,15 +218,8 @@ func (u *user) rename(oldName, newName string) error {
 			u.mailboxes[nn] = mb
 		}
 	}
-	subs, err := maildir.ReadSubscriptions(u.store.Root)
-	if err != nil {
-		return nil // 改名はできている
-	}
-	for _, s := range subs {
-		if nn, ok := renamed(s); ok {
-			maildir.SetSubscribed(u.store.Root, s, false)
-			maildir.SetSubscribed(u.store.Root, nn, true)
-		}
+	if err := maildir.RenameSubscriptions(u.store.Root, renamed); err != nil && u.logf != nil {
+		u.logf("%s: rename %q: subscriptions: %v", u.cfg.Name, oldName, err) // 改名はできている
 	}
 	return nil
 }

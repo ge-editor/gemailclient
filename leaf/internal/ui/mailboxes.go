@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -84,6 +85,62 @@ func MatchMailbox(mb mailcore.Mailbox, filter string) bool {
 	f := strings.ToLower(filter)
 	return strings.Contains(strings.ToLower(strings.Join(mb.Path, "/")), f) ||
 		strings.Contains(strings.ToLower(MailboxPath(mb)), f)
+}
+
+// MailboxItems はメールボックスを選ぶポップアップの行。メールボックスの窓と同じ見た目：頭に account の行
+// （▾ 名前）、その下に階層を 2 桁ずつ字下げし、子のあるものに ▾、未読数を右に揃える。絞り込み
+// （メールボックスの窓と同じ一致：パスに含む）のときは合ったものをパス（親/子）で並べる。中間の
+// 階層は選べない（理由は middle）。check は行の後ろに付ける印と、選べないならその理由を返す。
+// boxes は SortMailboxes で並べたもの。
+func MailboxItems(account PickItem, boxes []mailcore.Mailbox, filter, middle string, check func(mailcore.Mailbox) (mark, disabled string)) []PickItem {
+	type line struct {
+		badge string
+		item  PickItem
+	}
+	f := strings.TrimSpace(filter)
+	account.Label = "▾ " + account.Label
+	lines := []line{{item: account}}
+	seen := map[string]bool{}
+	for i, mb := range boxes {
+		if f != "" && !MatchMailbox(mb, f) {
+			continue
+		}
+		depth, name := len(mb.Path), MailboxLabel(mb)
+		if f != "" {
+			depth, name = 1, MailboxPath(mb)
+		} else {
+			for d := 1; d < len(mb.Path); d++ { // 中間の階層（LIST に無い親）
+				p := strings.Join(mb.Path[:d], "\x00")
+				if !seen[p] {
+					seen[p] = true
+					lines = append(lines, line{item: PickItem{Label: strings.Repeat("  ", d) + "▾ " + mb.Path[d-1], Disabled: middle}})
+				}
+			}
+			seen[strings.Join(mb.Path, "\x00")] = true
+		}
+		open := "  "
+		if f == "" && (mb.HasChildren || HasChildAfter(boxes, i)) {
+			open = "▾ "
+		}
+		mark, disabled := check(mb)
+		l := line{item: PickItem{Label: strings.Repeat("  ", depth) + open + name + mark, Disabled: disabled, Value: mb.ID}}
+		if mb.Status != nil && mb.Status.Unseen > 0 {
+			l.badge = fmt.Sprintf("%d", mb.Status.Unseen)
+		}
+		lines = append(lines, l)
+	}
+	w := 0
+	for _, l := range lines {
+		w = max(w, Width(l.item.Label))
+	}
+	out := make([]PickItem, len(lines))
+	for i, l := range lines {
+		if l.badge != "" {
+			l.item.Label += strings.Repeat(" ", w-Width(l.item.Label)+2) + l.badge
+		}
+		out[i] = l.item
+	}
+	return out
 }
 
 // SpecialNames なら、役割のあるメールボックス（受信箱・下書き・送信済み・ゴミ箱・迷惑メール・アーカイブ）を

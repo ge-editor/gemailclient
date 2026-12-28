@@ -384,3 +384,21 @@ func (s *Server) rootCAs() (*x509.CertPool, error) {
 	}
 	return pool, nil
 }
+
+// SameStore は、同じメールの置き場所（IMAP の同じサーバーの同じ利用者）を使うアカウントの id（自分も
+// 含む）を、アカウントごとに返す。1 つの Maildir を複数のアカウントで使うときのため。
+func (c *Config) SameStore() map[mailcore.AccountID][]string {
+	type store struct{ server, user string }
+	by := map[store][]string{}
+	for _, a := range c.Accounts {
+		k := store{strings.ToLower(a.IMAP.Server), a.IMAP.Username}
+		by[k] = append(by[k], a.ID)
+	}
+	out := map[mailcore.AccountID][]string{}
+	for _, ids := range by {
+		for _, id := range ids {
+			out[mailcore.AccountID(id)] = ids
+		}
+	}
+	return out
+}

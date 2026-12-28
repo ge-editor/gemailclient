@@ -1,7 +1,7 @@
 // Package maildirleaf はアカウントとメールボックスの階層を表示する Leaf（仕様書 6.1）。
 //
 // 選んだメールボックスの MailboxID だけを maillistleaf に送る（DispatchLeafRequest の
-// "select-mailbox"、mailcore.ShowMailboxRequest）。メールボックスの作成・削除・改名・購読も行う。
+// "select-mailbox"、mailcore.ShowMailboxRequest）。メールボックスの作成・削除・改名・移動・購読も行う。
 // Core の呼び出しはすべて別のゴルーチンで行い、結果は Draw・DispatchKey の頭で反映する。
 package maildirleaf
 
@@ -186,6 +186,7 @@ func (l *Leaf) keyDefs() []ui.KeyDef {
 		{Keys: []string{"Insert"}, Label: "dir.key.create", Hint: true, Fn: l.CreateMailbox},
 		{Keys: []string{"Delete"}, Label: "key.delete", Fn: l.DeleteMailbox},
 		{Keys: []string{"F2"}, Label: "dir.key.rename", Fn: l.RenameMailbox},
+		{Keys: []string{"m"}, Label: "dir.key.move", Fn: l.MoveMailbox},
 		{Keys: []string{"S"}, Label: "dir.key.subscribe", Fn: l.ToggleSubscribed},
 		{Keys: []string{"Ctrl+L"}, Label: "key.refresh", Fn: l.Reload},
 		{Group: "key.group.cursor", Keys: []string{"Down", "Ctrl+N", "j"}, Label: "key.down", Fn: func() { l.Move(1) }},
@@ -253,6 +254,7 @@ func (l *Leaf) Commands() []excommand.ExCommand {
 		cmd("mail-create-mailbox", "dir.cmd.create", l.CreateMailbox),
 		cmd("mail-delete-mailbox", "dir.cmd.delete", l.DeleteMailbox),
 		cmd("mail-rename-mailbox", "dir.cmd.rename", l.RenameMailbox),
+		cmd("mail-move-mailbox", "dir.cmd.move", l.MoveMailbox),
 		cmd("mail-toggle-subscribe", "dir.cmd.subscribe", l.ToggleSubscribed),
 		cmd("mail-toggle-subscribed-only", "dir.cmd.subonly", l.ToggleSubscribedOnly),
 		cmd("mail-compose", "dir.cmd.compose", l.Compose),

@@ -21,7 +21,7 @@ const (
 	EventAccountState
 	// EventMailboxesChanged はメールボックスの作成・削除・購読変更（Account）。
 	EventMailboxesChanged
-	// EventMailboxRenamed は改名（Mailbox。ID は変わらないので、Leaf は表示名を取り直すだけ）。
+	// EventMailboxRenamed は改名・別の親の下への移動（Mailbox。ID は変わらないので、Leaf は表示名を取り直すだけ）。
 	EventMailboxRenamed
 	// EventMailboxStatus は件数が変わった（Mailbox、Status）。
 	EventMailboxStatus

@@ -54,7 +54,7 @@ func TestTemplates(t *testing.T) {
 			t.Errorf("%s: example 3: %+v", path, a)
 		}
 		for text, want := range map[string]bool{map[string]string{"ja": "配信停止はこちら", "en": "Unsubscribe here"}[lang]: true, "x": false} {
-			a = r.Apply(Message{From: []Address{{Address: "a@news." + dom}}, Body: func() []string { return []string{text} }})
+			a = r.Apply(Message{Account: "work", From: []Address{{Address: "a@news." + dom}}, Body: func() []string { return []string{text} }})
 			if (a.Move != "") != want {
 				t.Errorf("%s: example 4: %q: %+v", path, text, a)
 			}

@@ -17,6 +17,7 @@ func TestApplyRules(t *testing.T) {
 	e, inbox, _ := setup(t)
 	r, err := rules.Parse(`
 [[rule]]
+account = "*"
 [rule.if]
 subject = ["見積"]
 [rule.then]

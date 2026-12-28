@@ -214,3 +214,63 @@ func TestSubscriptionsFile(t *testing.T) {
 		t.Errorf("after unsubscribe %q", got)
 	}
 }
+
+// 別の親の下・最上位へ、子ごと移せる。途中で失敗したら元のまま。
+func TestRenameMoves(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("x", 120)
+	for _, n := range []string{"A", "A.B", "A.B.C", "A.B." + long, "D", long, long + "." + long[:60]} {
+		if _, err := s.Create(n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func() []string {
+		t.Helper()
+		ms, err := s.Mailboxes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, m := range ms {
+			out = append(out, m.Name)
+		}
+		return out
+	}
+	guid, _ := s.GUID("A.B.C")
+	if err := s.Rename("A.B", "D.B"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Rename("D.B", "B"); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := s.GUID("B.C"); g != guid {
+		t.Errorf("GUID changed: %q -> %q", guid, g)
+	}
+	// 子の名前が長すぎて入らない：何も動かさない
+	before := list()
+	if err := s.Rename("B", long+"."+long[:60]+".B"); !errors.Is(err, ErrInvalidName) {
+		t.Errorf("too long: %v", err)
+	}
+	if got := list(); !reflect.DeepEqual(got, before) {
+		t.Errorf("after a failed move = %q, want %q", got, before)
+	}
+}
+
+func TestRenameSubscriptions(t *testing.T) {
+	root := t.TempDir()
+	for _, n := range []string{"A", "A.B", "仕事.2026"} {
+		if err := SetSubscribed(root, n, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := RenameSubscriptions(root, func(n string) (string, bool) { return "X." + n, strings.HasPrefix(n, "A") }); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadSubscriptions(root)
+	if want := []string{"X.A", "X.A.B", "仕事.2026"}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("subscriptions %q %v, want %q", got, err, want)
+	}
+}

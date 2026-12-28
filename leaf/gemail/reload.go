@@ -83,6 +83,7 @@ func (s *session) env() *mailenv.Env {
 		HiddenAccounts: s.cfg.HiddenAccounts(),
 		Rules:          s.rules.GetErr,
 		RulesPath:      s.rules.Path,
+		SameStore:      s.cfg.SameStore(),
 		Spam:           s.spam}
 	for id, snd := range b.Senders {
 		e.Senders[id] = snd

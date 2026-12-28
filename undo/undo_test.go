@@ -197,7 +197,7 @@ func TestUndoAll(t *testing.T) {
 				return err
 			})
 			step("rules", func(c mailcore.Core, _ *Op) error {
-				r, err := rules.Parse("[[rule]]\n[rule.if]\nsubject = [\"a\"]\n[rule.then]\nmove = \"New/Box\"\nseen = false\nflagged = true\nkeywords = [\"$x\"]\n")
+				r, err := rules.Parse("[[rule]]\naccount = \"*\"\n[rule.if]\nsubject = [\"a\"]\n[rule.then]\nmove = \"New/Box\"\nseen = false\nflagged = true\nkeywords = [\"$x\"]\n")
 				if err != nil {
 					return err
 				}
@@ -357,7 +357,7 @@ func TestReturnedNotSorted(t *testing.T) {
 	for _, ids := range []bool{true, false} {
 		t.Run(fmt.Sprint("ids=", ids), func(t *testing.T) {
 			e := setup(t, ids, true, mailcore.DeleteToTrash)
-			r, err := rules.Parse("[[rule]]\n[rule.if]\nsubject = [\"ad\"]\n[rule.then]\nmove = \"Ads\"\n")
+			r, err := rules.Parse("[[rule]]\naccount = \"*\"\n[rule.if]\nsubject = [\"ad\"]\n[rule.then]\nmove = \"Ads\"\n")
 			if err != nil {
 				t.Fatal(err)
 			}

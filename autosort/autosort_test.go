@@ -20,6 +20,7 @@ import (
 
 const testRules = `
 [[rule]]
+account = "*"
 name = "請求"
 stop = true
 [rule.if]
@@ -30,6 +31,7 @@ seen = true
 keywords = ["$billing"]
 
 [[rule]]
+account = "*"
 name = "ML"
 [[rule.if.header]]
 name = "List-Id"
@@ -201,7 +203,7 @@ func TestNotJunkStays(t *testing.T) {
 			}
 		}
 	}
-	r, err := rules.Parse("[[rule]]\n[rule.if]\nsubject = [\"広告\"]\n[rule.then]\nmove = \"Junk\"\n")
+	r, err := rules.Parse("[[rule]]\naccount = \"*\"\n[rule.if]\nsubject = [\"広告\"]\n[rule.then]\nmove = \"Junk\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +283,7 @@ func TestSorterSpam(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r, err := rules.Parse("[[rule]]\n[rule.if]\nsubject = [\"ruled\"]\n[rule.then]\nmove = \"Ruled\"\n")
+	r, err := rules.Parse("[[rule]]\naccount = \"*\"\n[rule.if]\nsubject = [\"ruled\"]\n[rule.then]\nmove = \"Ruled\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +342,7 @@ func TestPlanBody(t *testing.T) {
 	e.add(t, "hello", "")
 	items := e.list(t, "INBOX")
 	plan := func(c mailcore.Core, match, body string) (Plan, error) {
-		r, err := rules.Parse("[[rule]]\nmatch = \"" + match + "\"\n[rule.if]\nsubject = [\"news\"]\nbody = [\"" + body + "\"]\n[rule.then]\nmove = \"X\"\n")
+		r, err := rules.Parse("[[rule]]\naccount = \"*\"\nmatch = \"" + match + "\"\n[rule.if]\nsubject = [\"news\"]\nbody = [\"" + body + "\"]\n[rule.then]\nmove = \"X\"\n")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -49,6 +49,7 @@ Keys of the mailbox window
   Insert                      create
   Delete                      delete
   F2                          rename
+  m                           move
   S                           subscribe / unsubscribe
   C-l                         reload
 
@@ -79,6 +80,7 @@ ESC x commands (in this window)
 | `mail-create-mailbox` | Create a mailbox under the selected one |
 | `mail-delete-mailbox` | Delete the selected mailbox |
 | `mail-rename-mailbox` | Rename the selected mailbox |
+| `mail-move-mailbox` | Move the selected mailbox, with those under it, to another place |
 | `mail-toggle-subscribe` | Subscribe to / unsubscribe from the selected mailbox |
 | `mail-toggle-subscribed-only` | Show only subscribed mailboxes / show all |
 | `mail-compose` | Write a new message from the selected account |

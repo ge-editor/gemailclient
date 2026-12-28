@@ -36,7 +36,7 @@ func TestPOP3Spam(t *testing.T) {
 	dir := t.TempDir()
 	conf, db := spamtest.Write(t, dir, "mode = \"move\"\nmin_messages = 5\n")
 	rulesPath := filepath.Join(dir, "rules.toml")
-	if err := os.WriteFile(rulesPath, []byte("[[rule]]\n[rule.if]\nsubject = [\"keepme\"]\n[rule.then]\nmove = \"INBOX\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(rulesPath, []byte("[[rule]]\naccount = \"*\"\n[rule.if]\nsubject = [\"keepme\"]\n[rule.then]\nmove = \"INBOX\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// 学ぶのは gemail（別のプロセス）

@@ -232,7 +232,7 @@ hint row. Every key and command: [keys.md](keys.md).
 
 | Window | Frequent keys |
 |---|---|
-| Mailboxes | the cursor shows the mailbox in the list, Enter go to the list window, f filter, u only with unread, Insert create, Delete delete, F2 rename, M-c reconnect, M-n new |
+| Mailboxes | the cursor shows the mailbox in the list, Enter go to the list window, f filter, u only with unread, Insert create, Delete delete, F2 rename, m move, M-c reconnect, M-n new |
 | List | the cursor shows the message, Enter go to the message window (marks it read), Space mark, m move, d delete, f filter, s search, M-r reply, M-a reply all, M-f forward, M-n new, u read / unread, U unread only, ! flag, o / O sort |
 | Message | Space half page down, M-h all headers, M-t HTML / text, C-c C-s save attachment, C-c C-o open attachment / URL, M-r M-a M-f reply / reply all / forward |
 | Compose | C-c C-c send, C-x C-s save (file and Drafts), C-c C-a attach, C-c C-w signature, C-c C-k discard, C-c Tab (F3) or "," on To / Cc / Bcc lines completes addresses, C-c Tab (F3) on the From line switches the sender to another account |

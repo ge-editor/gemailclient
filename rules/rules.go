@@ -8,7 +8,7 @@
 //
 //	[[rule]]
 //	name = "請求書"                       # 表示とログ用（省略可）
-//	account = "home"                     # このアカウントだけ（省略するとすべて）
+//	account = "home"                     # 当てるアカウント（必須。["home", "work"] と並べるか、"*" ですべて）
 //	match = "all"                        # if の条件を全部（all、既定）か、どれか 1 つ（any）
 //	stop = true                          # 合ったら後の規則を見ない
 //	[rule.if]
@@ -67,12 +67,33 @@ type File struct {
 // RuleConfig は [[rule]] 1 つ。
 type RuleConfig struct {
 	Name    string     `toml:"name"`
-	Account string     `toml:"account"`
-	Match   string     `toml:"match"` // all（既定）/ any
+	Account Accounts   `toml:"account"` // 必須
+	Match   string     `toml:"match"`   // all（既定）/ any
 	Stop    bool       `toml:"stop"`
 	If      Conditions `toml:"if"`
 	Unless  Conditions `toml:"unless"`
 	Then    Then       `toml:"then"`
+}
+
+// AllAccounts は、すべてのアカウントに当てる規則の account。
+const AllAccounts = "*"
+
+// Accounts は規則を当てるアカウント（文字列 1 つでも配列でも書ける）。
+type Accounts []string
+
+// UnmarshalTOML は toml.Unmarshaler を実装する。
+func (a *Accounts) UnmarshalTOML(v any) error {
+	l, err := strings1(v)
+	if err != nil {
+		return fmt.Errorf("account: %w", err)
+	}
+	*a = l
+	return nil
+}
+
+// Has は id のアカウントに当てるなら true。
+func (a Accounts) Has(id string) bool {
+	return slices.ContainsFunc(a, func(x string) bool { x = strings.TrimSpace(x); return x == AllAccounts || x == id })
 }
 
 // Conditions は条件。項目ごとの値はどれか 1 つに合えばよい。
@@ -160,7 +181,7 @@ func (r *Rules) Len() int {
 
 type rule struct {
 	name    string
-	account string
+	account Accounts
 	any     bool
 	stop    bool
 	cond    []cond // if
@@ -211,7 +232,10 @@ func Compile(f File) (*Rules, error) {
 		if rc.Name != "" {
 			where += fmt.Sprintf(" (%s)", rc.Name)
 		}
-		r := &rule{name: rc.Name, account: strings.TrimSpace(rc.Account), stop: rc.Stop, then: rc.Then}
+		r := &rule{name: rc.Name, account: rc.Account, stop: rc.Stop, then: rc.Then}
+		if len(rc.Account) == 0 || slices.ContainsFunc(rc.Account, func(a string) bool { return strings.TrimSpace(a) == "" }) {
+			return nil, fmt.Errorf(`%s: account is required (an account id, a list of ids, or "*" for all)`, where)
+		}
 		switch strings.ToLower(strings.TrimSpace(rc.Match)) {
 		case "", "all":
 		case "any":
@@ -446,7 +470,7 @@ func (r *Rules) Apply(m Message) Actions {
 	}
 	b := &body{read: m.Body}
 	for i, ru := range r.list {
-		if ru.account != "" && ru.account != m.Account {
+		if !ru.account.Has(m.Account) {
 			continue
 		}
 		if !ru.matches(m, b) {

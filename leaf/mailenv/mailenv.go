@@ -45,6 +45,9 @@ type Env struct {
 	Rules func() (*rules.Rules, error)
 	// RulesPath は規則のファイルの場所（表示用）。
 	RulesPath string
+	// SameStore は、同じメールの置き場所（同じサーバーの同じ利用者）を使うアカウント（自分も含む）。
+	// 無いアカウントは自分だけ。
+	SameStore map[mailcore.AccountID][]string
 	// Spam は手元の迷惑メールのフィルタ（nil なら使わない）。
 	Spam *spam.Filter
 }

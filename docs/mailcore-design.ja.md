@@ -109,7 +109,7 @@ Leaf ──(識別子だけ)── Core ──(名前・UIDVALIDITY・UID)──
   - Workspace から古い `MessageID` を復元したときも同じで、mailpreviewleaf は「メールが見つからない」と表示すればよい。
 - **移動・コピー**：
   - IMAP と同じく、移動先では別の `MessageID` になる。`Core.Move` と `Copy` は新しい ID を返す（Backend が UIDPLUS を返せないときは空文字列）。`Core.Delete` は今の場所（`Placement`。完全に消したら空）を返す。
-- **改名**：`MailboxID` は変わらない（`MessageID` も変わらない）。`EventMailboxRenamed` は表示名が変わったことだけを知らせる。
+- **改名・移動**：`MailboxID` は変わらない（`MessageID` も変わらない）。`EventMailboxRenamed` は表示名が変わったことだけを知らせる。
 - **不変な `MailboxID` の作り方**（ステップ 4 で決定）：
   - サーバーが RFC 8474 の OBJECTID（`MAILBOXID`）を返すなら、その値を使う。
   - gemailclient の IMAP Provider は、`dovecot-uidlist` のメールボックス GUID（`G` フィールド）を `MAILBOXID` として返す。GUID はディレクトリを改名しても変わらない。

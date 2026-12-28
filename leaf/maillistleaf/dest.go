@@ -2,8 +2,6 @@ package maillistleaf
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	"github.com/ge-editor/gemailclient/i18n"
 	"github.com/ge-editor/gemailclient/leaf/internal/ui"
@@ -11,68 +9,19 @@ import (
 	"github.com/ge-editor/gemailclient/mailcore"
 )
 
-// destItems は移動・コピーの行き先のポップアップの行。メールボックスの窓と同じ見た目：
-// 頭にアカウント（▾ 名前）、その下に階層を 2 桁ずつ字下げし、子のあるものに ▾、未読数を右に揃える。
-// 絞り込み（メールボックスの窓と同じ一致：パスに含む）のときは合ったものをパス（親/子）で並べる。
-// アカウントの行・中間の階層・メールを置けないもの・今のメールボックスは選べない（今のものは
-// 「（今のメールボックス）」を付けて残す）。boxes は ui.SortMailboxes で並べたもの。
+// destItems は移動・コピーの行き先のポップアップの行（ui.MailboxItems）。アカウントの行・中間の階層・
+// メールを置けないもの・今のメールボックスは選べない（今のものは「（今のメールボックス）」を付けて残す）。
 func destItems(account string, boxes []mailcore.Mailbox, filter string, current mailcore.MailboxID) []ui.PickItem {
-	type line struct {
-		head, badge string
-		item        ui.PickItem
-	}
-	f := strings.TrimSpace(filter)
-	lines := []line{{head: "▾ " + account, item: ui.PickItem{Disabled: i18n.T("list.dest.account")}}}
-	seen := map[string]bool{}
-	for i := range boxes {
-		mb := boxes[i]
-		if f != "" && !ui.MatchMailbox(mb, f) {
-			continue
-		}
-		depth, name := len(mb.Path), ui.MailboxLabel(mb)
-		if f != "" {
-			depth, name = 1, ui.MailboxPath(mb)
-		} else {
-			for d := 1; d < len(mb.Path); d++ { // 中間の階層（LIST に無い親）
-				p := strings.Join(mb.Path[:d], "\x00")
-				if !seen[p] {
-					seen[p] = true
-					lines = append(lines, line{head: strings.Repeat("  ", d) + "▾ " + mb.Path[d-1],
-						item: ui.PickItem{Disabled: i18n.T("list.dest.middle")}})
-				}
+	return ui.MailboxItems(ui.PickItem{Label: account, Disabled: i18n.T("list.dest.account")}, boxes, filter, i18n.T("list.dest.middle"),
+		func(mb mailcore.Mailbox) (mark, disabled string) {
+			switch {
+			case mb.ID == current:
+				return i18n.T("list.dest.current.mark"), i18n.T("list.dest.current")
+			case !mb.Selectable:
+				return "", i18n.T("list.dest.noselect")
 			}
-			seen[strings.Join(mb.Path, "\x00")] = true
-		}
-		mark := "  "
-		if f == "" && (mb.HasChildren || ui.HasChildAfter(boxes, i)) {
-			mark = "▾ "
-		}
-		l := line{head: strings.Repeat("  ", depth) + mark + name, item: ui.PickItem{Value: mb.ID}}
-		if mb.Status != nil && mb.Status.Unseen > 0 {
-			l.badge = fmt.Sprintf("%d", mb.Status.Unseen)
-		}
-		switch {
-		case mb.ID == current:
-			l.head += i18n.T("list.dest.current.mark")
-			l.item.Disabled = i18n.T("list.dest.current")
-		case !mb.Selectable:
-			l.item.Disabled = i18n.T("list.dest.noselect")
-		}
-		lines = append(lines, l)
-	}
-	w := 0
-	for _, l := range lines {
-		w = max(w, ui.Width(l.head))
-	}
-	out := make([]ui.PickItem, len(lines))
-	for i, l := range lines {
-		l.item.Label = l.head
-		if l.badge != "" {
-			l.item.Label += strings.Repeat(" ", w-ui.Width(l.head)+2) + l.badge
-		}
-		out[i] = l.item
-	}
-	return out
+			return "", ""
+		})
 }
 
 // Transfer は印のメール（なければ選んだメール）を移動・コピーする。行き先は同じアカウントの

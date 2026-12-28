@@ -118,3 +118,28 @@ func SetSubscribed(root, name string, on bool) error {
 	}
 	return l.commit(SubscriptionsBytes(out))
 }
+
+// RenameSubscriptions は購読している名前を renamed の返す新しい名前に替える（false なら変えない）。
+// 替えるものが無ければ書かない。メールボックスを子ごと改名したときに、1 回の書き換えで済ませる。
+func RenameSubscriptions(root string, renamed func(name string) (string, bool)) error {
+	target := filepath.Join(root, SubscriptionsName)
+	l, err := acquireLock(target)
+	if err != nil {
+		return err
+	}
+	defer l.release()
+	names, err := ReadSubscriptions(root)
+	if err != nil {
+		return err
+	}
+	changed := false
+	for i, n := range names {
+		if nn, ok := renamed(n); ok {
+			names[i], changed = nn, true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return l.commit(SubscriptionsBytes(names))
+}

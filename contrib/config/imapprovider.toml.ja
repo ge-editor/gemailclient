@@ -41,4 +41,4 @@ maildir = "~/Maildir"             # Maildir++ のルート（Dovecot と同じ�
 # ca_file = "~/.config/gemail/isp-ca.pem"   # 追加で信頼する CA（自己署名のサーバー用）
 # delete = "never"                # never（既定。サーバーに残す）/ immediately / after_days
 # delete_after_days = 14          # delete = "after_days" のときの日数
-# rules_account = "home"          # 振り分けの規則の account と比べる名前（既定は name）。gemail のアカウントの id にそろえると規則を共用できる
+# rules_account = "home"          # 振り分けの規則の account と比べる名前（既定は name）。gemail のアカウントの id にそろえる

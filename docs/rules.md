@@ -71,7 +71,7 @@ rule gave a destination with `move`. To always keep some mail in the Inbox, writ
 ```toml
 [[rule]]
 name = "invoices"                    # for display and logs (optional)
-account = "home"                     # only this account (all when omitted)
+account = "home"                     # required: the account it applies to ("account" below)
 match = "all"                        # all conditions in if (all, default) or any one (any)
 stop = true                          # do not look at later rules after this one matched
 [rule.if]
@@ -88,6 +88,32 @@ seen = true                          # mark read (unchanged when omitted)
 flagged = true                       # flag
 keywords = ["$billing"]              # keywords
 ```
+
+### Account (`account`, required)
+
+The name it is compared with is in the table of "When" above. If any rule has no `account`, the whole file is an error (the
+previous rules stay in use; right after a start there are none, and mail fetched with POP3 goes to INBOX).
+
+| Form | Applies to |
+|---|---|
+| `account = "home"` | only `home` |
+| `account = ["home", "work"]` | the listed ones. When several accounts share one Maildir, list all of them |
+| `account = "*"` | all accounts (`move` is not rewritten when a folder is moved) |
+
+`account` used to be optional, and a rule without it applied to every account. Write `account = "*"` for the same behaviour.
+The Provider compares it with `rules_account` (default: `name` of `[[pop3]]`), so set that when it differs from the account `id`.
+
+### When a folder is moved
+
+When a folder is moved with `m` in the mailbox window, every `move` that points to it or below it is rewritten to the new
+place. Only the values of `move` change; comments and order stay. The file as it was is kept in `rules.toml.bak` (one copy).
+
+- Only rules whose `account` is limited to the account of the folder are rewritten (accounts using the same user on the same
+  server count as one). Rules that also cover other accounts, or `"*"`, are left alone, because the destination in the other
+  accounts would change too; the echo line says how many.
+- If the file cannot be rewritten (it is broken, for example) it is left as it is and the echo line says why. The folder has been moved.
+- Mail matching a rule that still has the old place creates the folder there again.
+- F2 (rename), and folders moved or renamed outside gemail, are not followed.
 
 ### Conditions (`[rule.if]` and `[rule.unless]`)
 

@@ -73,7 +73,7 @@ func TestPOP3Rules(t *testing.T) {
 		t.Errorf("INBOX %d", n)
 	}
 	// 規則を変える：hello は Misc へ
-	write("[[rule]]\n[rule.if]\nsubject = [\"hello\"]\n[rule.then]\nmove = \"Misc\"\n# changed\n")
+	write("[[rule]]\naccount = \"*\"\n[rule.if]\nsubject = [\"hello\"]\n[rule.then]\nmove = \"Misc\"\n# changed\n")
 	srv.Add(&mockpop3.Message{UID: "u3", Body: testMail("hello again")})
 	p.FetchNow()
 	if n, u := count("Misc"); n != 1 || u != 1 {

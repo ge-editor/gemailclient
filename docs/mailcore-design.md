@@ -109,7 +109,7 @@ Leaf ──(identifiers only)── Core ──(name, UIDVALIDITY, UID)── Ba
   - The same applies to an old `MessageID` restored from the Workspace; mailpreviewleaf can simply show "message not found".
 - **Move / copy**:
   - As in IMAP, the destination gets a different `MessageID`. `Core.Move` and `Copy` return the new IDs (an empty string when the Backend cannot return UIDPLUS). `Core.Delete` returns where each message is now (`Placement`; empty when it is gone for good).
-- **Rename**: the `MailboxID` does not change (nor do `MessageID`s). `EventMailboxRenamed` only reports that the display name changed.
+- **Rename and move**: the `MailboxID` does not change (nor do `MessageID`s). `EventMailboxRenamed` only reports that the display name changed.
 - **Making a stable `MailboxID`** (decided in step 4):
   - If the server returns RFC 8474 OBJECTID (`MAILBOXID`), that value is used.
   - gemailclient's IMAP Provider returns the mailbox GUID of `dovecot-uidlist` (the `G` field) as `MAILBOXID`. The GUID does not change when the directory is renamed.

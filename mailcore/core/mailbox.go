@@ -161,9 +161,52 @@ func (c *Core) RenameMailbox(ctx context.Context, id mailcore.MailboxID, newName
 	if i := strings.LastIndex(string(name), string(d)); d != 0 && i >= 0 {
 		to = name[:i+1] + to
 	}
+	return c.renameTo(ctx, "RenameMailbox", a, id, name, to)
+}
+
+// MoveMailbox は名前を変えずに、子ごと parent の下（空なら最上位）へ移す。
+func (c *Core) MoveMailbox(ctx context.Context, id, parent mailcore.MailboxID) error {
+	const op = "MoveMailbox"
+	a, name, _, err := c.mailbox(ctx, id)
+	if err != nil {
+		return opErr(op, accountOf(id), id, err)
+	}
+	invalid := func(format string, args ...any) error {
+		return opErr(op, a.cfg.ID, id, &mailcore.Error{Kind: mailcore.KindInvalid, Err: fmt.Errorf(format, args...)})
+	}
+	if name == "INBOX" {
+		return invalid("cannot move INBOX")
+	}
+	d := string(a.delimiter())
+	if a.delimiter() == 0 {
+		return invalid("the server has no mailbox hierarchy")
+	}
+	to := name[strings.LastIndex(string(name), d)+1:]
+	if parent != "" {
+		if accountOf(parent) != a.cfg.ID {
+			return invalid("cannot move a mailbox to another account")
+		}
+		pname, _, err := a.resolve(ctx, parent)
+		if err != nil {
+			return opErr(op, a.cfg.ID, parent, err)
+		}
+		if strings.HasPrefix(string(pname)+d, string(name)+d) {
+			return invalid("cannot move %q under itself", name)
+		}
+		to = pname + mailcore.MailboxName(d) + to
+	}
+	if to == name {
+		return nil // もうそこにある
+	}
+	return c.renameTo(ctx, op, a, id, name, to)
+}
+
+// renameTo はサーバーの名前を name から to に（子ごと）変え、対応表の ID を新しい名前に移す。
+func (c *Core) renameTo(ctx context.Context, op string, a *account, id mailcore.MailboxID, name, to mailcore.MailboxName) error {
+	d := a.delimiter()
 	if err := a.b.RenameMailbox(ctx, name, to); err != nil {
 		a.noteErr(err)
-		return opErr("RenameMailbox", a.cfg.ID, id, err)
+		return opErr(op, a.cfg.ID, id, err)
 	}
 	// 対応表を新しい名前に移す（子は区切り文字の後ろが同じもの）
 	a.mu.Lock()

@@ -33,6 +33,9 @@ type Core interface {
 	DeleteMailbox(ctx context.Context, id MailboxID) error
 	// RenameMailbox は名前を変える（同じ親の下）。ID は変わらない（子の ID も変わらない）。
 	RenameMailbox(ctx context.Context, id MailboxID, newName string) error
+	// MoveMailbox は子ごと、同じアカウントの parent の下（空なら最上位）へ移す。名前と ID は変わらない
+	// （子とメールの ID も変わらない）。自分や自分の下へは KindInvalid、移動先に同じ名前があれば KindExists。
+	MoveMailbox(ctx context.Context, id, parent MailboxID) error
 	SetSubscribed(ctx context.Context, id MailboxID, subscribed bool) error
 	// SpecialMailbox は役割からメールボックスを探す（ゴミ箱・送信済みなど）。無ければ KindNotFound。
 	SpecialMailbox(ctx context.Context, account AccountID, use SpecialUse) (MailboxID, error)

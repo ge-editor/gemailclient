@@ -48,6 +48,7 @@ ge 自身の ESC x のコマンド、本文・作成の窓の中の編集キー�
   Insert                      作成
   Delete                      削除
   F2                          改名
+  m                           移動
   S                           購読の切り替え
   C-l                         取り直す
 
@@ -78,6 +79,7 @@ ESC x のコマンド（この窓で）
 | `mail-create-mailbox` | 選んだメールボックスの下にメールボックスを作る |
 | `mail-delete-mailbox` | 選んだメールボックスを削除する |
 | `mail-rename-mailbox` | 選んだメールボックスの名前を変える |
+| `mail-move-mailbox` | 選んだメールボックスを、下のメールボックスごと別の場所へ移す |
 | `mail-toggle-subscribe` | 選んだメールボックスの購読を切り替える |
 | `mail-toggle-subscribed-only` | 購読しているものだけを表示する／すべて表示する |
 | `mail-compose` | 選んだアカウントで新しいメールを作る |

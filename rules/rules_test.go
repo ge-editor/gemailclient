@@ -28,6 +28,7 @@ seen = false
 keywords = ["$billing"]
 
 [[rule]]
+account = "*"
 name = "メーリングリスト"
 [[rule.if.header]]
 name = "List-Id"
@@ -37,6 +38,7 @@ move = "ML/dev"
 seen = true
 
 [[rule]]
+account = "*"
 name = "重要"
 match = "any"
 [rule.if]
@@ -134,16 +136,20 @@ func TestPatterns(t *testing.T) {
 
 func TestErrors(t *testing.T) {
 	for _, c := range []struct{ name, src, want string }{
-		{"unknown key", "[[rule]]\nfoo = 1\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nseen=true\n", "unknown keys"},
-		{"unknown condition", "[[rule]]\n[rule.if]\nsize=[\"a\"]\n[rule.then]\nseen=true\n", "unknown keys"},
-		{"no condition", "[[rule]]\nname=\"x\"\n[rule.then]\nseen=true\n", "rule 1 (x): no condition"},
-		{"no action", "[[rule]]\n[rule.if]\nfrom=[\"a\"]\n", "no action"},
-		{"bad regexp", "[[rule]]\n[rule.if]\nsubject=[\"re:(\"]\n[rule.then]\nseen=true\n", "bad regular expression"},
-		{"bad match", "[[rule]]\nmatch=\"some\"\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nseen=true\n", "match must be"},
-		{"bad keyword", "[[rule]]\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nkeywords=[\"a b\"]\n", "not a keyword"},
-		{"empty value", "[[rule]]\n[rule.if]\nfrom=[\"\"]\n[rule.then]\nseen=true\n", "empty value"},
-		{"header without name", "[[rule]]\n[[rule.if.header]]\nvalue=\"x\"\n[rule.then]\nseen=true\n", "bad name"},
-		{"header unknown key", "[[rule]]\n[[rule.if.header]]\nname=\"X\"\nvalu=\"x\"\n[rule.then]\nseen=true\n", "unknown key"},
+		{"no account", "[[rule]]\nname=\"x\"\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nseen=true\n", "rule 1 (x): account is required"},
+		{"empty account", "[[rule]]\naccount=\"\"\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nseen=true\n", "account is required"},
+		{"empty account list", "[[rule]]\naccount=[]\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nseen=true\n", "account is required"},
+		{"bad account", "[[rule]]\naccount=1\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nseen=true\n", "account: must be"},
+		{"unknown key", "[[rule]]\naccount = \"*\"\nfoo = 1\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nseen=true\n", "unknown keys"},
+		{"unknown condition", "[[rule]]\naccount = \"*\"\n[rule.if]\nsize=[\"a\"]\n[rule.then]\nseen=true\n", "unknown keys"},
+		{"no condition", "[[rule]]\naccount = \"*\"\nname=\"x\"\n[rule.then]\nseen=true\n", "rule 1 (x): no condition"},
+		{"no action", "[[rule]]\naccount = \"*\"\n[rule.if]\nfrom=[\"a\"]\n", "no action"},
+		{"bad regexp", "[[rule]]\naccount = \"*\"\n[rule.if]\nsubject=[\"re:(\"]\n[rule.then]\nseen=true\n", "bad regular expression"},
+		{"bad match", "[[rule]]\naccount = \"*\"\nmatch=\"some\"\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nseen=true\n", "match must be"},
+		{"bad keyword", "[[rule]]\naccount = \"*\"\n[rule.if]\nfrom=[\"a\"]\n[rule.then]\nkeywords=[\"a b\"]\n", "not a keyword"},
+		{"empty value", "[[rule]]\naccount = \"*\"\n[rule.if]\nfrom=[\"\"]\n[rule.then]\nseen=true\n", "empty value"},
+		{"header without name", "[[rule]]\naccount = \"*\"\n[[rule.if.header]]\nvalue=\"x\"\n[rule.then]\nseen=true\n", "bad name"},
+		{"header unknown key", "[[rule]]\naccount = \"*\"\n[[rule.if.header]]\nname=\"X\"\nvalu=\"x\"\n[rule.then]\nseen=true\n", "unknown key"},
 	} {
 		_, err := Parse(c.src)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -153,8 +159,8 @@ func TestErrors(t *testing.T) {
 }
 
 func TestHeaderPresenceAndString(t *testing.T) {
-	r, err := Parse("[[rule]]\n[[rule.if.header]]\nname=\"List-Unsubscribe\"\n[rule.then]\nmove=\"News\"\n" +
-		"[[rule]]\n[[rule.if.header]]\nname=\"X-Spam\"\nvalue=\"yes\"\n[rule.then]\nmove=\"Junk\"\n")
+	r, err := Parse("[[rule]]\naccount = \"*\"\n[[rule.if.header]]\nname=\"List-Unsubscribe\"\n[rule.then]\nmove=\"News\"\n" +
+		"[[rule]]\naccount = \"*\"\n[[rule.if.header]]\nname=\"X-Spam\"\nvalue=\"yes\"\n[rule.then]\nmove=\"Junk\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +185,7 @@ func TestLoad(t *testing.T) {
 	if r, err := Load(p); err != nil || r.Len() != 3 {
 		t.Fatalf("load: %v %v", r.Len(), err)
 	}
-	if err := os.WriteFile(p, []byte("[[rule]]\n"), 0o600); err != nil {
+	if err := os.WriteFile(p, []byte("[[rule]]\naccount = \"*\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Load(p); err == nil || !strings.HasPrefix(err.Error(), p+": rule 1") {

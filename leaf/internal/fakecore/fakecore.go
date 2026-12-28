@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -283,6 +284,34 @@ func (c *Core) RenameMailbox(ctx context.Context, id mailcore.MailboxID, newName
 		return err
 	}
 	b.Path[len(b.Path)-1] = newName
+	return nil
+}
+
+func (c *Core) MoveMailbox(ctx context.Context, id, parent mailcore.MailboxID) error {
+	if err := c.enter(ctx, "MoveMailbox "+string(id)+" "+string(parent)); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b, err := c.box(id)
+	if err != nil {
+		return err
+	}
+	var to []string
+	if parent != "" {
+		p, err := c.box(parent)
+		if err != nil {
+			return err
+		}
+		to = p.Path
+	}
+	old := append([]string(nil), b.Path...)
+	l := c.Boxes[b.Account]
+	for i := range l {
+		if p := l[i].Path; len(p) >= len(old) && slices.Equal(p[:len(old)], old) {
+			l[i].Path = append(append([]string(nil), to...), p[len(old)-1:]...)
+		}
+	}
 	return nil
 }
 

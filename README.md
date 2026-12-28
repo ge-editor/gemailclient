@@ -28,7 +28,7 @@ message, compose, address book), and `imapprovider`, a small server that serves 
   - Choosing a signature to insert, and Cc, Bcc, importance and read-receipt request to always add (global and per account).
   - Sending asks for confirmation, and a crash never silently sends a message twice.
 - **Managing**
-  - Create, rename, delete and subscribe to mailboxes. Flags and keywords, delete to Trash, copy and move, undo of moves (`z`).
+  - Create, rename, move, delete and subscribe to mailboxes. Flags and keywords, delete to Trash, copy and move, undo of moves (`z`).
   - Deleting duplicate messages (`mail-dedupe`; compares the source and keeps one).
   - Address book (vCard, one file per contact).
   - Automatic sorting (`rules.toml`: move, mark read, flag, add keywords by sender, recipients, subject, body and headers; for POP3 fetching, new mail of external IMAP accounts and existing mail. [docs/rules.md](docs/rules.md)).

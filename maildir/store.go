@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	gomaildir "github.com/emersion/go-maildir"
@@ -199,6 +200,8 @@ func (s *Store) Create(name string) (Mailbox, error) {
 
 // Rename は改名する。子のメールボックス（".old.*"）も一緒に改名する。
 // dovecot-uidlist はディレクトリと一緒に動くので、UIDVALIDITY と GUID（MAILBOXID）は変わらない。
+// 新しい名前の階層が違えば、別の親の下（または最上位）への移動になる。
+// 途中で失敗したら、変えた分を元の名前に戻す（木が 2 か所に分かれたままにしない）。
 // 購読一覧は変えない（IMAP の RENAME と同じ）。INBOX の改名はできない。
 func (s *Store) Rename(oldName, newName string) error {
 	if IsInbox(oldName) {
@@ -237,11 +240,20 @@ func (s *Store) Rename(oldName, newName string) error {
 		dst := filepath.Join(s.Root, d)
 		if _, err := os.Stat(dst); err == nil {
 			return fmt.Errorf("%w: mailbox %q", ErrExists, to)
+		} else if errors.Is(err, syscall.ENAMETOOLONG) {
+			return fmt.Errorf("%w: %q is too long", ErrInvalidName, to)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
 		}
 		moves = append(moves, mv{m.Dir, dst})
 	}
-	for _, x := range moves {
+	for i, x := range moves {
 		if err := os.Rename(x.from, x.to); err != nil {
+			for _, y := range moves[:i] {
+				if berr := os.Rename(y.to, y.from); berr != nil {
+					err = errors.Join(err, berr)
+				}
+			}
 			return err
 		}
 	}

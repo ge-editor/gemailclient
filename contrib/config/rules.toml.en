@@ -18,7 +18,7 @@
 # ---- Example 1: invoices to "Work/Billing", marked read and flagged ----
 # [[rule]]
 # name = "invoices"                  # for display and logs (optional)
-# account = "home"                   # only this account (the id in accounts.toml; rules_account in imapprovider). All when omitted
+# account = "home"                   # required. The account it applies to (the id in accounts.toml; rules_account in imapprovider). A list ["home", "work"], or "*" for all
 # match = "all"                      # all conditions in if (all, default) or any one of them (any)
 # stop = true                        # do not look at later rules after this one matched
 # [rule.if]
@@ -34,6 +34,7 @@
 
 # ---- Example 2: a mailing list by List-Id ----
 # [[rule]]
+# account = "*"
 # name = "dev ML"
 # [[rule.if.header]]                 # any header. Without value: "if the header exists"
 # name = "List-Id"
@@ -43,6 +44,7 @@
 
 # ---- Example 3: important when the boss is in To or Cc, or the subject says urgent ----
 # [[rule]]
+# account = "*"
 # name = "important"
 # match = "any"
 # [rule.if]
@@ -54,6 +56,7 @@
 
 # ---- Example 4: newsletters: this sender, and "unsubscribe" in the body ----
 # [[rule]]
+# account = "*"
 # name = "newsletters"
 # match = "all"                      # both the sender and the body. With "any", either one
 # [rule.if]

@@ -27,6 +27,7 @@ flagged = true
 keywords = ["$billing"]
 
 [[rule]]
+account = "*"
 name = "日本語"
 [rule.if]
 from = ["山田"]
@@ -152,12 +153,14 @@ func TestFetchRulesBody(t *testing.T) {
 	e := newEnv(t, srv, nil)
 	e.f.Rules = mustRules(t, `
 [[rule]]
+account = "*"
 [rule.if]
 subject = ["news"]
 body = ["配信停止"]
 [rule.then]
 move = "Both"
 [[rule]]
+account = "*"
 match = "any"
 [rule.if]
 subject = ["none"]

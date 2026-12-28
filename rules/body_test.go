@@ -26,7 +26,7 @@ func TestBodyMatch(t *testing.T) {
 	for _, match := range []string{"all", "any"} {
 		for ifs := 1; ifs < 8; ifs++ {
 			for unless := range 8 {
-				src := "[[rule]]\nmatch = \"" + match + "\"\n" + cond("if", bits(ifs))
+				src := "[[rule]]\naccount = \"*\"\nmatch = \"" + match + "\"\n" + cond("if", bits(ifs))
 				if unless > 0 {
 					src += cond("unless", bits(unless))
 				}
@@ -78,7 +78,7 @@ func TestBodyMatch(t *testing.T) {
 // 本文は何個の規則が使っても 1 度だけ読み、結果がもう決まっている規則では読まない。
 func TestBodyReads(t *testing.T) {
 	rule := func(match, body string) string {
-		return fmt.Sprintf("[[rule]]\nmatch = %q\n[rule.if]\nsubject = [\"s\"]\nbody = [%q]\n[rule.then]\nkeywords = [%q]\n", match, body, body)
+		return fmt.Sprintf("[[rule]]\naccount = \"*\"\nmatch = %q\n[rule.if]\nsubject = [\"s\"]\nbody = [%q]\n[rule.then]\nkeywords = [%q]\n", match, body, body)
 	}
 	for _, tc := range []struct {
 		src, subject string
@@ -116,7 +116,7 @@ func TestBodyPatterns(t *testing.T) {
 		"re:^please": false, "re:(?m)^please": true, "re:配信停止": false, `re:配信\\s*停止`: true,
 		"*配信*こちら*": true, "配信*": false, "お客様*金額": true, "無い": false,
 	} {
-		r, err := Parse("[[rule]]\n[rule.if]\nbody = [\"" + v + "\"]\n[rule.then]\nseen = true\n")
+		r, err := Parse("[[rule]]\naccount = \"*\"\n[rule.if]\nbody = [\"" + v + "\"]\n[rule.then]\nseen = true\n")
 		if err != nil {
 			t.Fatal(err)
 		}

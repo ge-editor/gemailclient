@@ -11,7 +11,7 @@ It is the only module allowed to depend on ge. Nothing is added to ge (ge, gecor
 
 | Package | Role |
 |---|---|
-| `leaf/maildirleaf` | hierarchy of accounts and mailboxes, unread counts; create, delete, rename, subscribe |
+| `leaf/maildirleaf` | hierarchy of accounts and mailboxes, unread counts; create, delete, rename, move, subscribe |
 | `leaf/maillistleaf` | message list (read, flag, sender, subject, date, attachment, size), sorting, paging, search |
 | `leaf/mailpreviewleaf` | shows headers, body and attachment list in a read-only editorleaf buffer; saves attachments. text/html is shown as text |
 | `leaf/mailcomposeleaf` | edits a draft as RFC 822-like text (headers + body) in editorleaf; saving drafts, sending and job state |
@@ -285,6 +285,7 @@ row (fewer in a low window; at the top and the bottom the selection reaches the 
 | Tab | show only subscribed mailboxes |
 | u | show only mailboxes with unread messages (parents with unread children stay; "with unread only" on the mode line; saved in the workspace) |
 | Insert / Delete / F2 / S | create (under the selected one) / delete (confirmation; not INBOX) / rename (under the same parent) / toggle subscription |
+| m | move, with the mailboxes under it, below another mailbox of the same account or to the top level ("Moving a mailbox" below; not INBOX) |
 | C-l / M-n | fetch again / new message |
 | M-c | reconnect the selected account now (ESC-x `mail-connect`) |
 | ESC x mail-reload-config | reload accounts.toml ("Reloading the configuration" above). Also listed under 【Other】 of `?` |
@@ -296,6 +297,18 @@ unread-only. On an account row, the connection state or warnings take precedence
 
 Subscribed mailboxes have a `✓` at the left edge of the row (in the indentation). S changes it at once, without waiting for
 the list to be fetched again.
+
+#### Moving a mailbox
+
+`m` (`mail-move-mailbox`) opens a popup of destinations. Type to filter, Enter to move. The account row at the top is the top
+level (it cannot be chosen while filtering). The mailbox itself and those under it, its current place, and places that already
+have a mailbox of the same name cannot be chosen.
+
+- The name, the `MailboxID`, the messages and the subscriptions do not change. To undo, move it back with `m` (`z` is only for messages).
+- Mailboxes with a role (Trash, Sent, ...) may stop being used for it once moved, so you are asked first.
+- Every `move` in `rules.toml` that points to the moved mailbox is rewritten ("When a folder is moved" in [rules.md](rules.md)).
+  Rules that also apply to other accounts are left alone; the echo line says how many.
+- A mailbox cannot be moved to another account.
 
 #### Following the cursor (shared by the mailbox and list windows)
 

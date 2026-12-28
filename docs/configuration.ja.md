@@ -168,7 +168,7 @@ text = """
 | `ca_file` | パス | — | 追加で信頼する CA |
 | `delete` | `never` / `immediately` / `after_days` | `never` | サーバーのメールを消すか |
 | `delete_after_days` | 整数 | — | `delete = "after_days"` のときの日数 |
-| `rules_account` | 文字列 | `name` | 振り分けの規則の `account` と比べる名前。gemail のアカウントの `id` にそろえると規則を共用できる |
+| `rules_account` | 文字列 | `name` | 振り分けの規則の `account` と比べる名前。gemail のアカウントの `id` と違うときは、そろえると規則を共用できる |
 
 ---
 

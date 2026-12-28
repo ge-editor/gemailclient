@@ -58,7 +58,7 @@ func TestToggleJunk(t *testing.T) {
 // R：今のメールボックスに振り分けの規則を当てる（mail-apply-rules と同じ）。
 func TestRulesKey(t *testing.T) {
 	e, inbox, _ := setup(t)
-	r, err := rules.Parse("[[rule]]\n[rule.if]\nsubject = [\"見積\"]\n[rule.then]\nmove = \"見積\"\n")
+	r, err := rules.Parse("[[rule]]\naccount = \"*\"\n[rule.if]\nsubject = [\"見積\"]\n[rule.then]\nmove = \"見積\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}

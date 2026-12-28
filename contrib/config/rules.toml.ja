@@ -18,7 +18,7 @@
 # ---- 例 1：請求書を「仕事/請求」へ。既読にしてフラグを付ける ----
 # [[rule]]
 # name = "請求書"                     # 表示とログ用（省略可）
-# account = "home"                   # このアカウントだけ（accounts.toml の id。imapprovider では rules_account）。省略するとすべて
+# account = "home"                   # 必須。当てるアカウント（accounts.toml の id。imapprovider では rules_account）。["home", "work"] と並べるか、"*" ですべて
 # match = "all"                      # if の条件を全部満たす（all、既定）か、どれか 1 つ（any）
 # stop = true                        # 合ったら後の規則を見ない
 # [rule.if]
@@ -34,6 +34,7 @@
 
 # ---- 例 2：メーリングリストを List-Id で ----
 # [[rule]]
+# account = "*"
 # name = "dev ML"
 # [[rule.if.header]]                 # 任意のヘッダ。value を省くと「そのヘッダがあれば」
 # name = "List-Id"
@@ -43,6 +44,7 @@
 
 # ---- 例 3：宛先や Cc に上司がいるか、件名に「至急」があれば重要に ----
 # [[rule]]
+# account = "*"
 # name = "重要"
 # match = "any"
 # [rule.if]
@@ -54,6 +56,7 @@
 
 # ---- 例 4：お知らせの差出人で、本文に「配信停止」があるもの ----
 # [[rule]]
+# account = "*"
 # name = "お知らせ"
 # match = "all"                      # 差出人と本文の両方。"any" にすれば、どちらか 1 つ
 # [rule.if]
