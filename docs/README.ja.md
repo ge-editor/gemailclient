@@ -28,4 +28,5 @@ systemd のユーザーサービスの例：[../contrib/systemd/](../contrib/sys
 | [imapclient-core.ja.md](imapclient-core.ja.md) | IMAP クライアント（backend/imapclient）・Core（mailcore/core）・account |
 | [leaf.ja.md](leaf.ja.md) | ge のメールの窓（leaf/）の作りと動き |
 | [pop3-smtp.ja.md](pop3-smtp.ja.md) | POP3 の受信と SMTP の送信 |
+| [thunderbird.ja.md](thunderbird.ja.md) | Thunderbird のメールを Maildir に変換する（tb2maildir） |
 | [../verify/](../verify/) | Dovecot との互換性の検証環境（日本語のみ） |

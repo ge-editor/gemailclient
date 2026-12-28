@@ -28,4 +28,5 @@ Example systemd user service: [../contrib/systemd/](../contrib/systemd/).
 | [imapclient-core.md](imapclient-core.md) | IMAP client (backend/imapclient), Core (mailcore/core), account |
 | [leaf.md](leaf.md) | The mail windows for ge (leaf/): structure and behavior |
 | [pop3-smtp.md](pop3-smtp.md) | Receiving with POP3 and sending with SMTP |
+| [thunderbird.md](thunderbird.md) | Converting Thunderbird mail to Maildir (tb2maildir) |
 | [../verify/](../verify/) | Compatibility checks with Dovecot (Japanese only) |

@@ -95,6 +95,7 @@ docs/ の文書はすべて英語版（`名前.md`）と日本語版（`名前.j
 | [docs/imapprovider.ja.md](docs/imapprovider.ja.md) | IMAP Provider（対応コマンド・キャッシュ・go-imap のフォーク） |
 | [docs/imapclient-core.ja.md](docs/imapclient-core.ja.md) | IMAP クライアントと Core |
 | [docs/pop3-smtp.ja.md](docs/pop3-smtp.ja.md) | POP3 の受信と SMTP の送信 |
+| [docs/thunderbird.ja.md](docs/thunderbird.ja.md) | Thunderbird のメールを Maildir に変換する（tb2maildir） |
 | [docs/mailcore-design.ja.md](docs/mailcore-design.ja.md) | mailcore の設計 |
 | [SECURITY.md](SECURITY.md) | 秘密情報の扱いと脆弱性の連絡 |
 
@@ -125,6 +126,8 @@ imapprovider/        Maildir を IMAP で提供するサーバー
 maildir/             Dovecot 互換の Maildir++
 pop3/                POP3 の取得
 cmd/imapprovider/    Provider の実行ファイル
+tbimport/            Thunderbird のメールの変換
+cmd/tb2maildir/      変換の実行ファイル
 cmd/gemail/          gemail のビルド
 leaf/                ge のメールの窓（別モジュール）：maildirleaf・maillistleaf・mailpreviewleaf・mailcomposeleaf・contactsleaf・gemail・mailmode
 internal/            テスト用の模擬サーバー・専用 Dovecot など

@@ -202,8 +202,7 @@ func (c *Core) Search(ctx context.Context, scope mailcore.SearchScope, cr mailco
 		}
 		for _, m := range a.sortedBoxes() {
 			if m.Selectable {
-				id, _ := a.idOf(m.Name)
-				boxes = append(boxes, id)
+				boxes = append(boxes, m.id)
 			}
 		}
 	}

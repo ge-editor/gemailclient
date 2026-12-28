@@ -201,3 +201,70 @@ func TestMemCacheLRU(t *testing.T) {
 		t.Error("removeBox")
 	}
 }
+
+// 日本語の長い名前（%XX で 255 バイトを超える）のメールボックスもディスクに置ける。
+func TestCacheLongName(t *testing.T) {
+	if got := cacheName("INBOX.仕事"); got != "INBOX.%E4%BB%95%E4%BA%8B.cache" {
+		t.Errorf("短い名前が変わった: %s", got)
+	}
+	// ちょうど上限までは、そのまま
+	if got := cacheName(strings.Repeat("a", 249)); got != strings.Repeat("a", 249)+".cache" {
+		t.Errorf("249 文字: %s", got)
+	}
+	long := strings.Repeat("長い名前", 20)
+	a, b := cacheName(long+"1"), cacheName(long+"2")
+	if a == b || len(a) > maxFileName || len(b) > maxFileName || a != cacheName(long+"1") {
+		t.Errorf("長い名前: %q %q", a, b)
+	}
+	logf := func(f string, v ...any) { t.Errorf(f, v...) }
+	openBoxCache(newMemCache(0), cacheFile(t.TempDir(), "u", long), 1, logf)
+}
+
+// 子の無い multipart（同じ boundary の入れ子、boundary の間違い、添付のメールの中）でも FETCH に答える。
+func TestFetchEmptyMultipart(t *testing.T) {
+	head := "From: a@example.com\nSubject: x\nMIME-Version: 1.0\nContent-Type: "
+	mails := []string{
+		// ウイルス対策ソフトが作った、外側と同じ boundary の入れ子
+		head + "multipart/mixed; boundary=\"B\"\n\n--B\nContent-Type: text/plain\n\nhello\n--B\nContent-Type: multipart/alternative; boundary=\"B\"\n\n--B\nContent-Type: text/plain\n\nfooter\n--B--\n--B--\n",
+		head + "multipart/mixed; boundary=\"B\"\n\nno parts\n",
+		head + "multipart/mixed\n\nno boundary\n",
+		head + "message/rfc822\n\nSubject: y\nContent-Type: multipart/mixed; boundary=\"B\"\n\nno parts\n",
+	}
+	root := filepath.Join(t.TempDir(), "Maildir")
+	cacheDir := filepath.Join(t.TempDir(), "cache")
+	for _, what := range []string{"file", "disk cache"} {
+		ts := startProviderCache(t, root, time.Hour, cacheDir)
+		c := dial(t, ts.addr, nil)
+		if what == "file" {
+			for _, m := range mails {
+				appendMsg(t, c, "INBOX", m)
+			}
+		}
+		if _, err := c.Select("INBOX", nil).Wait(); err != nil {
+			t.Fatal(err)
+		}
+		msgs, err := c.Fetch(imap.UIDSet{{Start: 1, Stop: 0}}, summaryOpts).Collect()
+		if err != nil || len(msgs) != len(mails) {
+			t.Fatalf("%s: %v, %d messages", what, err, len(msgs))
+		}
+		for i, m := range msgs {
+			empty := 0
+			m.BodyStructure.Walk(func(_ []int, p imap.BodyStructure) bool {
+				if mp, ok := p.(*imap.BodyStructureMultiPart); ok && len(mp.Children) == 0 {
+					empty++
+				}
+				return true
+			})
+			if empty > 0 {
+				t.Errorf("%s: mail %d: %d empty multiparts", what, i, empty)
+			}
+		}
+		c.Close()
+		ts.close()
+	}
+	// 前の版が書いたキャッシュ（子の無い multipart がそのまま入っている）
+	old := &msgInfo{BS: &bsJSON{Multi: &multiJSON{Subtype: "mixed"}}}
+	if bs := old.bodyStructure().(*imap.BodyStructureMultiPart); len(bs.Children) != 1 {
+		t.Errorf("old cache: %+v", bs)
+	}
+}

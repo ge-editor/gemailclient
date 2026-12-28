@@ -35,7 +35,11 @@ type account struct {
 	view    map[mailcore.MailboxID]uint64
 	table   map[mailcore.MailboxName]string // OBJECTID の無いメールボックスの ID（名前 → 値）
 	delim   rune
-	lost    bool // 見張りが切れた（次に見張りが始まったら EventResync を出す）
+	// LIST は同時にいくつも走るので、始めた順の番号を付け、古い結果で新しい一覧を上書きしない。
+	listSeq     uint64 // 最後に始めた LIST の番号
+	listApplied uint64 // boxes などに入っている結果の番号
+	listStale   uint64 // この番号までの LIST は、メールボックスを作る・消すなどの前に始めたもの
+	lost        bool   // 見張りが切れた（次に見張りが始まったら EventResync を出す）
 
 	retry chan struct{}
 
@@ -247,16 +251,45 @@ func writeFileAtomic(path string, b []byte) error {
 	return d.Sync()
 }
 
-// refresh は LIST を取り直して ID の対応を作り直す。
+// refresh は LIST を取り直して ID の対応を作り直す。戻ったとき、呼んだ後に始めた LIST の結果が入っている。
 func (a *account) refresh(ctx context.Context) error {
-	l, err := a.b.ListMailboxes(ctx, false)
-	a.noteErr(err)
-	if err != nil {
-		return err
+	for {
+		a.mu.Lock()
+		a.listSeq++
+		seq := a.listSeq
+		a.mu.Unlock()
+		l, err := a.b.ListMailboxes(ctx, false)
+		a.noteErr(err)
+		if err != nil {
+			return err
+		}
+		if a.applyList(seq, l) {
+			return nil
+		}
 	}
+}
+
+// outdateLists は、もう始めている LIST の結果を使わないようにする（メールボックスを作る・消す・
+// 改名する・購読を変えるのに成功した後に呼ぶ）。
+func (a *account) outdateLists() {
+	a.mu.Lock()
+	a.listStale = a.listSeq
+	a.mu.Unlock()
+}
+
+// applyList は seq 番目に始めた LIST の結果を入れる。後から始めた LIST の結果がもう入っていれば
+// 何もしない（そちらの方が新しい）。変更の前に始めたもので取り直しが要るなら false。
+func (a *account) applyList(seq uint64, l []mailcore.BackendMailbox) bool {
 	delim := a.b.Delimiter()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if seq < a.listApplied {
+		return true
+	}
+	if seq <= a.listStale {
+		return false
+	}
+	a.listApplied = seq
 	a.delim = delim
 	changed := false
 	byID := map[mailcore.MailboxID]*mailcore.BackendMailbox{}
@@ -288,7 +321,7 @@ func (a *account) refresh(ctx context.Context) error {
 			a.c.logger.Printf("%s: saving mailbox table: %v", a.cfg.ID, err)
 		}
 	}
-	return nil
+	return true
 }
 
 // resolve は MailboxID の名前を返す。知らなければ LIST を取り直す。
@@ -537,10 +570,19 @@ func toStatus(s mailcore.BackendStatus) *mailcore.MailboxStatus {
 	return &mailcore.MailboxStatus{Messages: s.Messages, Unseen: s.Unseen, Recent: s.Recent}
 }
 
+// listedBox は LIST の結果 1 つとその ID。
+type listedBox struct {
+	mailcore.BackendMailbox
+	id mailcore.MailboxID
+}
+
 // sortedBoxes は LIST の結果を INBOX、その他（名前順）の順に返す。
-func (a *account) sortedBoxes() []mailcore.BackendMailbox {
+func (a *account) sortedBoxes() []listedBox {
 	a.mu.Lock()
-	l := append([]mailcore.BackendMailbox(nil), a.boxes...)
+	l := make([]listedBox, len(a.boxes))
+	for i, m := range a.boxes {
+		l[i] = listedBox{m, a.byName[m.Name]}
+	}
 	a.mu.Unlock()
 	sort.SliceStable(l, func(i, j int) bool {
 		if (l[i].Name == "INBOX") != (l[j].Name == "INBOX") {

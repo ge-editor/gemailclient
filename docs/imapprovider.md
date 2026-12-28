@@ -122,7 +122,8 @@ internal/dovecottest/      private Dovecot instance for the integration tests (s
   SEARCH (except the removed fields) also use the cache. Bodies (BODY[TEXT] etc.), removed fields, HEADER.FIELDS.NOT and
   partial ranges are read from the file.
 - Memory: an LRU bounded for the whole Provider (`cache_entries`, default 20000).
-- Disk: `<cache_dir>/<user>/<mailbox>.cache` (directory 0700, file 0600). The first line is a header (format name, version,
+- Disk: `<cache_dir>/<user>/<mailbox>.cache` (directory 0700, file 0600). The mailbox name is
+  percent-encoded; if the file name would exceed 255 bytes it is cut and the SHA-256 of the whole name is added. The first line is a header (format name, version,
   UIDVALIDITY); from the second line on, one line per message, "Base<TAB>JSON", appended at the end. On open only the positions
   of the lines are read; a line is read when used.
   - A different version or UIDVALIDITY, a broken header or a broken line in the middle: the file is discarded and rebuilt.

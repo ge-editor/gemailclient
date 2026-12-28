@@ -40,8 +40,8 @@ func (c *Core) Mailboxes(ctx context.Context, acct mailcore.AccountID, opt mailc
 		if opt.SubscribedOnly && !m.Subscribed && m.Name != "INBOX" {
 			continue
 		}
-		id, _ := a.idOf(m.Name)
-		mb := a.toMailbox(id, m)
+		id := m.id
+		mb := a.toMailbox(id, m.BackendMailbox)
 		if opt.WithStatus && m.Selectable {
 			if st, err := a.b.Status(ctx, m.Name); err == nil {
 				a.checkUV(id, st.UIDValidity)
@@ -113,6 +113,7 @@ func (c *Core) CreateMailbox(ctx context.Context, acct mailcore.AccountID, paren
 		a.noteErr(err)
 		return "", opErr("CreateMailbox", acct, "", err)
 	}
+	a.outdateLists()
 	if err := a.refresh(ctx); err != nil {
 		return "", opErr("CreateMailbox", acct, "", err)
 	}
@@ -136,6 +137,7 @@ func (c *Core) DeleteMailbox(ctx context.Context, id mailcore.MailboxID) error {
 		a.noteErr(err)
 		return opErr("DeleteMailbox", a.cfg.ID, id, err)
 	}
+	a.outdateLists()
 	a.refresh(ctx)
 	c.publish(mailcore.Event{Kind: mailcore.EventMailboxInvalidated, Account: a.cfg.ID, Mailbox: id})
 	c.publish(mailcore.Event{Kind: mailcore.EventMailboxesChanged, Account: a.cfg.ID})
@@ -165,6 +167,7 @@ func (c *Core) RenameMailbox(ctx context.Context, id mailcore.MailboxID, newName
 	}
 	// 対応表を新しい名前に移す（子は区切り文字の後ろが同じもの）
 	a.mu.Lock()
+	a.listStale = a.listSeq // 改名の前に始めた LIST の結果で対応表を戻さない
 	moved := map[mailcore.MailboxName]string{}
 	for n, v := range a.table {
 		switch {
@@ -200,6 +203,7 @@ func (c *Core) SetSubscribed(ctx context.Context, id mailcore.MailboxID, subscri
 		a.noteErr(err)
 		return opErr("SetSubscribed", a.cfg.ID, id, err)
 	}
+	a.outdateLists()
 	a.refresh(ctx)
 	c.publish(mailcore.Event{Kind: mailcore.EventMailboxesChanged, Account: a.cfg.ID})
 	return nil
@@ -293,8 +297,7 @@ func (a *account) special(use mailcore.SpecialUse) (mailcore.MailboxID, bool) {
 	boxes := a.sortedBoxes()
 	for _, m := range boxes {
 		if m.Use == use && m.Selectable {
-			id, ok := a.idOf(m.Name)
-			return id, ok
+			return m.id, true
 		}
 	}
 	for _, lang := range specialNameOrder() {
@@ -302,8 +305,7 @@ func (a *account) special(use mailcore.SpecialUse) (mailcore.MailboxID, bool) {
 			for _, m := range boxes {
 				last := a.path(m.Name)
 				if m.Selectable && len(last) == 1 && strings.EqualFold(last[0], n) {
-					id, ok := a.idOf(m.Name)
-					return id, ok
+					return m.id, true
 				}
 			}
 		}

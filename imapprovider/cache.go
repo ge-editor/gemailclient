@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"container/list"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,9 +68,31 @@ func (i *msgInfo) date() time.Time { return time.Unix(0, i.Date) }
 
 func (i *msgInfo) bodyStructure() imap.BodyStructure {
 	if i.bs == nil && i.BS != nil {
-		i.bs = i.BS.value()
+		i.bs = fillEmptyMultipart(i.BS.value()) // 前の版が書いたキャッシュには子の無い multipart がある
 	}
 	return i.bs
+}
+
+// fillEmptyMultipart は、子の無い multipart（boundary が合わないなどの壊れたメール）に、Dovecot と同じく
+// 大きさ 0 の text/plain を 1 つ入れて返す。IMAP の BODYSTRUCTURE では子の無い multipart を表せず、
+// go-imap は panic する。
+func fillEmptyMultipart(bs imap.BodyStructure) imap.BodyStructure {
+	switch bs := bs.(type) {
+	case *imap.BodyStructureMultiPart:
+		if len(bs.Children) == 0 {
+			bs.Children = []imap.BodyStructure{&imap.BodyStructureSinglePart{Type: "text", Subtype: "plain",
+				Params: map[string]string{"charset": "us-ascii"}, Encoding: "7bit",
+				Text: &imap.BodyStructureText{}, Extended: &imap.BodyStructureSinglePartExt{}}}
+		}
+		for _, c := range bs.Children {
+			fillEmptyMultipart(c)
+		}
+	case *imap.BodyStructureSinglePart:
+		if bs.MessageRFC822 != nil {
+			fillEmptyMultipart(bs.MessageRFC822.BodyStructure)
+		}
+	}
+	return bs
 }
 
 // droppedField は、キャッシュのヘッダに入れない（大きくて一覧では使わない）フィールド。
@@ -99,7 +122,7 @@ func infoFromFile(path string) (*msgInfo, error) {
 
 func infoFromBytes(buf []byte, mtime time.Time) *msgInfo {
 	info := &msgInfo{Size: int64(len(buf)), Date: mtime.UnixNano(), Env: envelope(buf)}
-	info.bs = imapserver.ExtractBodyStructure(bytes.NewReader(buf))
+	info.bs = fillEmptyMultipart(imapserver.ExtractBodyStructure(bytes.NewReader(buf)))
 	info.BS = toBSJSON(info.bs)
 	info.Hdr = trimmedHeader(buf)
 	return info
@@ -252,7 +275,23 @@ func cacheFile(dir, user, mailbox string) string {
 	if dir == "" || dir == "off" {
 		return ""
 	}
-	return filepath.Join(dir, url.PathEscape(user), url.PathEscape(mailbox)+".cache")
+	return filepath.Join(dir, url.PathEscape(user), cacheName(mailbox))
+}
+
+// maxFileName はファイル名の長さの上限（Linux の多くのファイルシステムで 255 バイト）。
+const maxFileName = 255
+
+// cacheName はメールボックスのキャッシュのファイル名。日本語は 1 文字が 9 バイトになるので、
+// 上限を超えるときは頭だけを残して名前全体のハッシュを付ける。区切りの "%-" は PathEscape の
+// 結果には現れないので、短い名前のファイルとは重ならない。
+func cacheName(mailbox string) string {
+	const ext = ".cache"
+	n := url.PathEscape(mailbox)
+	if len(n)+len(ext) <= maxFileName {
+		return n + ext
+	}
+	tail := fmt.Sprintf("%%-%x", sha256.Sum256([]byte(mailbox))) + ext
+	return n[:maxFileName-len(tail)] + tail
 }
 
 // openBoxCache はキャッシュを開く。ディスクのファイルが使えなければメモリだけで続ける。

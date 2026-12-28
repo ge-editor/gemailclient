@@ -114,6 +114,7 @@ To receive with POP3, configure and run the IMAP Provider: see chapter 4 of [doc
 | [docs/imapprovider.md](docs/imapprovider.md) | the IMAP Provider (commands, cache, go-imap fork) |
 | [docs/imapclient-core.md](docs/imapclient-core.md) | the IMAP client and Core |
 | [docs/pop3-smtp.md](docs/pop3-smtp.md) | receiving with POP3 and sending with SMTP |
+| [docs/thunderbird.md](docs/thunderbird.md) | converting Thunderbird mail to Maildir (tb2maildir) |
 | [docs/mailcore-design.md](docs/mailcore-design.md) | mailcore design notes |
 | [SECURITY.md](SECURITY.md) | handling of secrets and reporting vulnerabilities |
 
