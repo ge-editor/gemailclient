@@ -1,300 +1,301 @@
-# はじめに：ビルド・設定・実行
+# Getting started: build, configure, run
 
-English: [getting-started.en.md](getting-started.en.md)
+日本語: [getting-started.ja.md](getting-started.ja.md)
 
-設定ファイルの全キーは [configuration.md](configuration.md)、キーの一覧は [keys.md](keys.md) にある。
+Every configuration key is in [configuration.md](configuration.md), and every key binding in [keys.md](keys.md).
 
-gemailclient は 2 つのプロセスで動く。
+gemailclient runs as two processes.
 
-- **gemail**（`bin/gemail`）：ge エディタにメールの画面（Leaf）を加えたもの。IMAP サーバーに接続し、SMTP で送信する。
-- **IMAP Provider**（`bin/imapprovider`）：Maildir を 127.0.0.1 の IMAP で提供する。POP3 の取得もここで行う。
+- **gemail** (`bin/gemail`): the ge editor with mail windows (Leafs) added. It connects to an IMAP server and sends with SMTP.
+- **IMAP Provider** (`bin/imapprovider`): serves a Maildir over IMAP on 127.0.0.1. It also fetches POP3 mail.
 
-使い方は 2 通り。
+There are two ways to use it.
 
-| 方式 | 受信 | 要るもの |
+| Mode | Receiving | What you need |
 |---|---|---|
-| 方式 B（外部 IMAP） | gemail が外部の IMAP サーバーに直接つなぐ | gemail だけ |
-| 方式 A（POP3＋Provider） | Provider が POP3 で取得して Maildir に保存し、gemail は Provider に IMAP でつなぐ | gemail と Provider |
+| Mode B (external IMAP) | gemail connects directly to an external IMAP server | gemail only |
+| Mode A (POP3 + Provider) | the Provider fetches with POP3 into a Maildir, and gemail connects to the Provider over IMAP | gemail and the Provider |
 
-## 1. 前提
+## 1. Requirements
 
-| もの | 内容 |
+| What | Notes |
 |---|---|
-| Go | go.mod の `go 1.26.4` 以上 |
-| ge のソース | <https://github.com/ge-editor/ge> の clone か、ge の各モジュールを並べた開発用のディレクトリ（`go.work` があるもの）。gemail のビルドはこれを読むだけで、変更しない |
-| secret-tool | 任意。`keyring = true` を使うときだけ要る（libsecret） |
-| Dovecot | 任意。開発者向けの結合テストだけ |
+| Go | `go 1.26.4` of go.mod or later |
+| ge source | a clone of <https://github.com/ge-editor/ge>, or a development directory with all ge modules (one with a `go.work`). Building gemail only reads it; it is not modified |
+| secret-tool | optional, only for `keyring = true` (libsecret) |
+| Dovecot | optional, only for the developer integration tests |
 
-## 2. ビルド
+## 2. Build
 
-リポジトリの一番上で実行する。
+Run at the top of the repository.
 
 ```bash
-git clone https://github.com/ge-editor/ge.git ../ge     # ge のソース（まだ無ければ）
-scripts/gen-gowork.sh ../ge                        # go.work を作る（コミットしない）
-cmd/gemail/build.sh                                # bin/gemail（ge にメールの Leaf を加えたもの）
-go build -o bin/imapprovider ./cmd/imapprovider    # IMAP Provider（方式 A のときだけ）
+git clone https://github.com/ge-editor/ge.git ../ge     # the ge source (if you do not have it yet)
+scripts/gen-gowork.sh ../ge                        # create go.work (do not commit it)
+cmd/gemail/build.sh                                # bin/gemail (ge with the mail Leafs)
+go build -o bin/imapprovider ./cmd/imapprovider    # IMAP Provider (mode A only)
 ```
 
-- `scripts/gen-gowork.sh [場所]`：引数（無ければ環境変数 `GE_DEV`）で ge のソースの場所を渡す。省くと `~/go/ge-dev`、`../ge` の順に探す。
-  ge の clone なら ge だけを、`go.work` のある開発用のディレクトリならそこに並んだモジュールを全部 go.work に入れる。
-- `cmd/gemail/build.sh [出力先]`：既定の出力先は `bin/gemail`。ge の Makefile と同じビルドタグを足すときは
-  `GE_TAGS="cts hunspell" cmd/gemail/build.sh`。
-- `build.sh` は `go build -overlay` で、ge の main パッケージに `cmd/gemail/zz_gemail.go.in` を `zz_gemail.go`
-  （`gemail.Init()` を呼ぶだけ）として置いたものとしてビルドする。ディスク上の ge のソースには何も書かない。
-- `bin/` はコミットしない（.gitignore）。
+- `scripts/gen-gowork.sh [location]`: the location of the ge source is given as the argument (or the environment variable `GE_DEV`).
+  Without it, `~/go/ge-dev` and then `../ge` are tried. For a ge clone only ge goes into go.work; for a development directory with a
+  `go.work`, every module listed there does.
+- `cmd/gemail/build.sh [output]`: the default output is `bin/gemail`. To add the build tags of ge's Makefile:
+  `GE_TAGS="cts hunspell" cmd/gemail/build.sh`.
+- `build.sh` builds with `go build -overlay`, as if `cmd/gemail/zz_gemail.go.in` were placed in ge's main package as `zz_gemail.go`
+  (it only calls `gemail.Init()` and a few hooks). Nothing is written to the ge source on disk.
+- `bin/` is not committed (.gitignore).
 
-## 3. gemail の設定（accounts.toml）
+## 3. gemail configuration (accounts.toml)
 
-テンプレートを写して直す。全キーは [configuration.md](configuration.md)。
+Copy the template and edit it. Every key is in [configuration.md](configuration.md).
 
 ```bash
 mkdir -p ~/.config/gemail
-install -m 600 contrib/config/accounts.toml.ja ~/.config/gemail/accounts.toml
+install -m 600 contrib/config/accounts.toml.en ~/.config/gemail/accounts.toml
 ```
 
-置き場所は `$GEMAIL_CONFIG`、無ければ `~/.config/gemail/accounts.toml`（メールの名前が gemail のとき。5 章）。
-知らないキーがあるとエラーになる（メールの画面にエラーが出る）。アカウントは `[[account]]` を並べる。
-いちばん小さい例（方式 B）：
+The location is `$GEMAIL_CONFIG`, otherwise `~/.config/gemail/accounts.toml` (when the mail name is gemail; chapter 5).
+Unknown keys are an error (shown on the mail screen). Accounts are a list of `[[account]]`.
+The smallest example (mode B):
 
 ```toml
 [[account]]
-id = "home"                      # 必須。英数字で始まり、英数字と . _ -
-name = "自宅"
-address = "me@example.jp"        # 既定の差出人。送信するなら必須
-mode = "external"                # external（既定）/ provider（方式 A）
+id = "home"                      # required. Starts with a letter or digit; letters, digits and . _ -
+name = "Home"
+address = "me@example.jp"        # default sender. Required to send
+mode = "external"                # external (default) / provider (mode A)
 
 [account.imap]
 server = "imap.example.jp:993"
 username = "me@example.jp"
 password_file = "~/.config/gemail/home.pass"
 
-[account.smtp]                   # 無ければ送信しない
+[account.smtp]                   # without it, the account does not send
 server = "smtp.example.jp:465"
 username = "me@example.jp"
 password_file = "~/.config/gemail/home.pass"
 ```
 
-方式 A のアカウントは `mode = "provider"`、`[account.imap]` の `server` を Provider の `listen`（既定 `127.0.0.1:1143`）、
-`username` を Provider の `[[users]]` の `name` にする（`security` の既定は `none`）。
+For a mode A account, set `mode = "provider"`, `server` of `[account.imap]` to the Provider's `listen` (default `127.0.0.1:1143`),
+and `username` to the `name` of the Provider's `[[users]]` (`security` defaults to `none`).
 
-### パスワードの渡し方
+### Giving passwords
 
-`username` があるサーバーには、次のうち **ちょうど 1 つ**を書く。パスワードは使うたびに取り出し、メモリに持ち続けない。
+A server with a `username` needs **exactly one** of the following. The password is read each time it is needed and not kept in memory.
 
-| キー | 内容 |
+| Key | Meaning |
 |---|---|
-| `password_file` | ファイルの 1 行目（末尾の改行は無視）。`~/` は展開する。権限は 600 にする |
-| `password_env` | 環境変数の名前。gemail を起動するシェルで設定しておく |
-| `keyring = true` | `secret-tool lookup service gemailclient account <id> protocol imap\|smtp`。登録は `secret-tool store --label=gemail service gemailclient account <id> protocol imap` |
-| `password` | 平文。書けるが勧めない |
+| `password_file` | first line of the file (trailing newline ignored). `~/` is expanded. Make it mode 600 |
+| `password_env` | name of an environment variable, set in the shell that starts gemail |
+| `keyring = true` | `secret-tool lookup service gemailclient account <id> protocol imap\|smtp`. Store it with `secret-tool store --label=gemail service gemailclient account <id> protocol imap` |
+| `password` | plain text. Accepted but discouraged |
 
-パスワードのファイルを作るときは、端末の履歴に残らないようにする：
+To create a password file without leaving the password in the shell history:
 
 ```bash
 (umask 077; read -rs PW && printf '%s\n' "$PW" > ~/.config/gemail/home.pass; unset PW)
 ```
 
-Gmail・Outlook.com・Microsoft 365 は OAuth2 が要るので、今は使えない（`auth = "xoauth2"` は受け付けるが接続できない）。
+Gmail, Outlook.com and Microsoft 365 need OAuth2, so they cannot be used yet (`auth = "xoauth2"` is accepted, but the connection fails).
 
-### 設定を変えたら
+### After changing the settings
 
-accounts.toml はメールの画面を最初に開いたときに読む。動いている gemail で書き換えると、メールボックスの窓と
-エコー行に「設定が変わりました（ESC x mail-reload-config で読み直し）」と出る。`ESC x mail-reload-config` で
-読み直す（起動し直しても同じ）。SMTP だけを変えたならそのアカウントの送信だけ、それ以外ならすべての接続を
-作り直す。設定に誤りがあれば今の設定のまま使い続けてエラーを出す。パスワードのファイルの中身は送るたびに
-読むので、読み直しは要らない。
+accounts.toml is read when the mail screen is opened for the first time. If you edit it while gemail runs, the mailbox window
+and the echo line show "Settings changed (ESC x mail-reload-config reloads)". `ESC x mail-reload-config` reloads it
+(restarting does the same). If only SMTP changed, only that account's sending is rebuilt; otherwise all connections are
+rebuilt. If the settings have an error, the current settings stay in use and the error is shown. The content of password
+files is read for every send, so changing it needs no reload.
 
-address や server が見本（example.jp など）のままだと、メールボックスの窓のアカウントの行に「注意 N 件」が出る。
+If an address or server is still a sample (example.jp etc.), the account's row in the mailbox window shows "N warnings".
 
-### ファイルの権限
+### File permissions
 
-設定・パスワード・状態のファイルがほかの利用者に読める権限（0644 など）だと、メールボックスの窓に
-「権限が緩いファイル N 件（ESC x mail-fix-permissions）」と出る（ge が作る予備ファイル
-`accounts.toml.~日時~` も 0644 になる）。`ESC x mail-fix-permissions` で一覧を確かめ、y で直す
-（ファイル 0600、ディレクトリ 0700）。
+If settings, password or state files are readable by other users (0644 etc.), the mailbox window shows
+"N files with loose permissions (ESC x mail-fix-permissions)" (the backup files ge makes, `accounts.toml.~date~`, are
+also 0644). `ESC x mail-fix-permissions` lists them and fixes them on y (files 0600, directories 0700).
 
-## 4. IMAP Provider（方式 A のときだけ）
+## 4. IMAP Provider (mode A only)
 
-### 4.1 設定
+### 4.1 Configuration
 
 ```bash
-install -m 600 contrib/config/imapprovider.toml.ja ~/.config/gemail/imapprovider.toml
+install -m 600 contrib/config/imapprovider.toml.en ~/.config/gemail/imapprovider.toml
 read -rs PW && printf '%s\n' "$PW" | bin/imapprovider hash-password; unset PW
 ```
 
-`hash-password` は標準入力の 1 行目を bcrypt にして表示する。表示された `$2a$10$...` を `[[users]]` の `password_hash` に
-書く（gemail の accounts.toml の方には、元のパスワードを `password_file` などで渡す）。`maildir` は Maildir++ のルート
-（Dovecot と同じ形式）。POP3 で取得するときは `[[pop3]]` の「# 」を外して直す。全キーは [configuration.md](configuration.md) の 2 章、
-Provider のしくみは [imapprovider.md](imapprovider.md)。
+`hash-password` prints the bcrypt hash of the first line of standard input. Put the printed `$2a$10$...` into `password_hash` of
+`[[users]]` (gemail's accounts.toml gets the original password through `password_file` etc.). `maildir` is the root of the
+Maildir++ (same layout as Dovecot). To fetch with POP3, remove the "# " of `[[pop3]]` and edit it. Every key is in chapter 2 of
+[configuration.md](configuration.md); how the Provider works is in [imapprovider.md](imapprovider.md).
 
-既定の置き場所は `~/.config/gemail/imapprovider.toml`（`-config` で変えられる）。知らないキーがあると起動しない。
+The default location is `~/.config/gemail/imapprovider.toml` (change with `-config`). Unknown keys stop it from starting.
 
-### 4.2 起動
+### 4.2 Starting
 
 ```bash
-bin/imapprovider                                   # 既定の設定ファイルを読む
+bin/imapprovider                                   # reads the default configuration file
 bin/imapprovider -config path/to/imapprovider.toml
 ```
 
-`imapprovider: listening on 127.0.0.1:1143` と出れば待ち受けている。ログは標準エラーに出る。止めるときは Ctrl+C（SIGINT）か
-SIGTERM。`kill -USR1 <PID>` で POP3 をすぐ取得する。権限は次で確かめる（`--fix` でグループ・ほかの利用者の権限を外す）：
+`imapprovider: listening on 127.0.0.1:1143` means it is listening. The log goes to standard error. Stop it with Ctrl+C (SIGINT)
+or SIGTERM. `kill -USR1 <PID>` fetches POP3 now. Check permissions with (`--fix` removes group / other access):
 
 ```bash
 bin/imapprovider check-permissions
 ```
 
-gemail は Provider を起動しない。**systemd のユーザーのサービスとして動かすのを勧める**（ログインしている間
-動き続け、gemail を閉じても POP3 の取得が続き、複数の ge 端末から同じ Provider を使える）。ユニットは
-`contrib/systemd/imapprovider.service`、置くのは `scripts/install-imapprovider-service.sh`（自分で実行する）：
+gemail does not start the Provider. **Running it as a systemd user service is recommended** (it runs while you are logged in,
+POP3 fetching continues after gemail is closed, and several ge terminals can use the same Provider). The unit is
+`contrib/systemd/imapprovider.service`; `scripts/install-imapprovider-service.sh` installs it (run it yourself):
 
 ```bash
-scripts/install-imapprovider-service.sh                     # ~/.config/systemd/user/imapprovider.service を置く
+scripts/install-imapprovider-service.sh                     # installs ~/.config/systemd/user/imapprovider.service
 systemctl --user daemon-reload
-systemctl --user enable --now imapprovider.service          # 今すぐ起動し、次のログインからも起動する
+systemctl --user enable --now imapprovider.service          # start now and at every login
 ```
 
-- スクリプトは ExecStart をこのリポジトリの `bin/imapprovider` と設定ファイル
-  （既定 `~/.config/gemail/imapprovider.toml`、`--config FILE` で変更）の絶対パスに書き換えて置くだけ。
-  ユニットが既にあれば `--force` が無い限り上書きしない。`--enable` を付けると上の systemctl も実行する。
-- 手で置くなら `contrib/systemd/imapprovider.service` を `~/.config/systemd/user/` に写し、ExecStart のパス
-  （`%h` はホーム）を直す。
-- `Restart=on-failure`（落ちたら 5 秒後に起動し直す）、`UMask=0077`、`NoNewPrivileges=yes`。
+- The script only rewrites ExecStart to the absolute paths of this repository's `bin/imapprovider` and the configuration file
+  (default `~/.config/gemail/imapprovider.toml`, change with `--config FILE`) and installs the unit. An existing unit is not
+  overwritten without `--force`. `--enable` also runs the systemctl commands above.
+- To install it by hand, copy `contrib/systemd/imapprovider.service` to `~/.config/systemd/user/` and fix the ExecStart path
+  (`%h` is your home directory).
+- `Restart=on-failure` (restarted 5 seconds after a crash), `UMask=0077`, `NoNewPrivileges=yes`.
 
 ```bash
-systemctl --user status imapprovider               # 状態
-journalctl --user -u imapprovider -f               # ログ（標準エラー）
-systemctl --user reload imapprovider               # POP3 を今すぐ取得（SIGUSR1。設定は読み直さない）
-systemctl --user restart imapprovider              # 設定や bin/imapprovider を変えたら
-systemctl --user disable --now imapprovider        # やめる
+systemctl --user status imapprovider               # status
+journalctl --user -u imapprovider -f               # log (standard error)
+systemctl --user reload imapprovider               # fetch POP3 now (SIGUSR1; the configuration is not reloaded)
+systemctl --user restart imapprovider              # after changing the configuration or bin/imapprovider
+systemctl --user disable --now imapprovider        # stop using it
 ```
 
-ログアウトしても動かし続けたいときは `loginctl enable-linger`（管理者の操作が要る場合がある）。
+To keep it running after logging out, use `loginctl enable-linger` (may need an administrator).
 
-Provider が動いていないと、メールボックスの窓のアカウントの行に「オフライン」、モード行に
-「connection refused」が出て、gemail は自動で再接続を続ける（起動すればつながる）。
+When the Provider is not running, the account's row in the mailbox window shows "offline", the mode line shows
+"connection refused", and gemail keeps reconnecting automatically (it connects once the Provider starts).
 
-**注意**：同じ Maildir を Dovecot なども使っている場合、同時に書き込むことは確かめていない。Provider を唯一の書き手にする。
+**Note**: writing to the same Maildir concurrently with Dovecot or another program is untested. Let the Provider be the only writer.
 
-## 5. メールの名前
+## 5. Mail name
 
-設定・状態・アドレス帳・メールの画面の場所は「メールの名前」（既定 `gemail`）で決まる。実行ファイル名
-（ge の `--exe-name`）には依らないので、gemail 対応で作った ge を `ge` の名前で使っていても、ESC x mail は
-同じ設定・同じ状態を使う。
+The locations of settings, state, address book and mail screen are decided by the "mail name" (default `gemail`). They do not
+depend on the executable name (ge's `--exe-name`): even if a gemail-enabled ge is run under the name `ge`, ESC x mail uses
+the same settings and state.
 
-| もの | 場所 |
+| What | Location |
 |---|---|
-| アカウント設定 | `~/.config/<名前>/accounts.toml`（`GEMAIL_CONFIG` で上書き） |
-| 状態（下書き・送信待ち・対応表・履歴・ログ） | `~/.local/state/<名前>/`（`$XDG_STATE_HOME/<名前>`。`GEMAIL_STATE_DIR` で上書き） |
-| アドレス帳 | `~/.local/share/<名前>/contacts`（`[addressbook] path` で上書き） |
-| メールの画面（ワークスペース） | `~/.local/state/<名前>/<名前>.ge-workspace`（ワークスペースの名前も `<名前>`） |
+| Account settings | `~/.config/<name>/accounts.toml` (overridden by `GEMAIL_CONFIG`) |
+| State (drafts, queued sends, mailbox maps, history, log) | `~/.local/state/<name>/` (`$XDG_STATE_HOME/<name>`; overridden by `GEMAIL_STATE_DIR`) |
+| Address book | `~/.local/share/<name>/contacts` (overridden by `[addressbook] path`) |
+| Mail screen (workspace) | `~/.local/state/<name>/<name>.ge-workspace` (the workspace is also named `<name>`) |
 
-- 起動したときの名前は、環境変数 `GEMAIL_NAME` があればそれ、無ければ最後に使った名前（切り替えたときに
-  `~/.local/state/gemail/last-name` に記録する。0600）、それも無ければ gemail。記録が読めない・使えない名前の
-  ときは gemail で開いて知らせる。動いている間は `ESC x mail 名前`（例 `ESC x mail work`）か
-  `ESC x mail-switch`（ミニバッファで聞く。Tab で使ったことのある名前を補完）で切り替える。切り替えると、
-  前の名前のメールの画面を保存して閉じ、接続を切ってから、新しい名前の設定で開き直す。
-- 名前に使えるのは英小文字・数字・`-`・`_`。大文字は小文字にそろえて扱う（`Work` は `work`）。空と `ge`
-  （ge 本体の `~/.config/ge`・`~/.local/state/ge` と重なる）、`default`（ge の既定のワークスペース
-  `default.ge-workspace` と重なる）は使えない。設定ファイルの場所が名前で決まるので、名前は設定ファイルには書けない。
-- 1 つのプロセスで開くメールの名前は 1 つ（同時に 2 つの名前を使うなら、もう 1 つの gemail を別に起動する）。
-- 名前が gemail のとき、状態は bin/gemail の ge 自身の状態（`default.ge-workspace`・`marks.json` など）と同じ
-  `~/.local/state/gemail` に入るが、ファイルの名前は重ならない。
+- The name at startup is the environment variable `GEMAIL_NAME` if set, otherwise the last name used (recorded in
+  `~/.local/state/gemail/last-name` when switching, mode 0600), otherwise gemail. If the record cannot be read or names an
+  invalid name, gemail is opened and you are told. While running, switch with `ESC x mail <name>` (e.g. `ESC x mail work`) or
+  `ESC x mail-switch` (asks in the minibuffer; Tab completes names used before). Switching saves and closes the current mail
+  screen, disconnects, and reopens with the new name's settings.
+- A name consists of lower-case letters, digits, `-` and `_`. Upper case is treated as lower case (`Work` is `work`). Empty,
+  `ge` (would overlap ge's own `~/.config/ge` and `~/.local/state/ge`) and `default` (would overlap ge's default workspace
+  `default.ge-workspace`) are not allowed. The name cannot be written in the settings file, because the file's location depends on it.
+- One process opens one mail name (to use two names at once, start another gemail).
+- With the name gemail, the state goes to the same `~/.local/state/gemail` as the state of bin/gemail's ge itself
+  (`default.ge-workspace`, `marks.json` …), but the file names do not overlap.
 
-## 6. 起動と終了
+## 6. Starting and quitting
 
-1. （方式 A）`bin/imapprovider` を動かしておく（4.2）。
-2. `bin/gemail` を起動する（ge と同じ。`bin/gemail ファイル` やディレクトリも開ける）。
-3. `ESC x mail` でメールの画面に切り替える。メールの画面はメール専用のワークスペース
-   （状態ディレクトリの `<名前>.ge-workspace`）に置き、エディタとしての ge の既定のワークスペース（default）には
-   足さない。アカウントの読み込みと接続はこのとき始まる（ge の起動は遅くならない）。元の画面には C-x p
-   （ワークスペース・RootTree の切り替え）で戻る。
-4. 終了は ge と同じ（`C-x C-c`）。メールの画面の配置と選んでいたメールボックス・メール・作成中の下書きは
-   `<名前>.ge-workspace` に保存される（ge の自動保存と同じく 5 秒ごとと終了のとき）。次に**引数なしで**
-   `bin/gemail`（または `ge --exe-name gemail`）を起動すると、前回のメールの画面が戻る（`--work` で
-   `<名前>.ge-workspace` を渡したのと同じ）。
-   - 実行ファイル名が gemail 以外（`ge` など）のとき、ファイル・ディレクトリ・`--work`・`--default-work`・
-     標準入力を渡したときは素の ge と同じ動き（メールの画面は ESC x mail で開く）。
-   - `<名前>.ge-workspace` が無い最初の起動と、`GEMAIL_NO_RESTORE=1 bin/gemail` のときは、新しい画面で始まる。
-   - 同じ状態ディレクトリを使う gemail が 2 つ同時に動いているとき（bin/gemail と、ge からの ESC x mail
-     など）、`<名前>.ge-workspace` を使うのは先に開いた方だけ（`<名前>.ge-workspace.lock` のロック）。もう一方の
-     メールの画面は「保存しません」と知らせて一時のファイル（状態ディレクトリの `workspace-tmp/`、12 時間後に
-     消す）に書く。
-   - これは gemail 対応の ge だけの動き（ge 本体の仕様は変えていない）。
+1. (Mode A) Keep `bin/imapprovider` running (4.2).
+2. Start `bin/gemail` (same as ge; `bin/gemail <file>` and directories also work).
+3. Switch to the mail screen with `ESC x mail`. The mail screen lives in a workspace of its own (`<name>.ge-workspace` in the
+   state directory) and is not added to ge's default editor workspace. Accounts are loaded and connected at this point (ge's
+   startup is not slowed down). Go back to the previous screen with C-x p (switching workspaces and RootTrees).
+4. Quit as in ge (`C-x C-c`). The layout of the mail screen and the selected mailbox, message and draft being written are saved
+   to `<name>.ge-workspace` (like ge's autosave, every 5 seconds and on exit). Starting `bin/gemail` (or `ge --exe-name gemail`)
+   **without arguments** next time brings back the previous mail screen (same as passing `<name>.ge-workspace` with `--work`).
+   - When the executable name is not gemail (e.g. `ge`), or when files, directories, `--work`, `--default-work` or standard input
+     are given, it behaves as plain ge (open the mail screen with ESC x mail).
+   - The first start without `<name>.ge-workspace`, and `GEMAIL_NO_RESTORE=1 bin/gemail`, start with a new screen.
+   - When two gemail processes use the same state directory at once (bin/gemail and ESC x mail from a ge, for example), only
+     the first one uses `<name>.ge-workspace` (lock `<name>.ge-workspace.lock`). The other one says the mail screen is not saved
+     and writes it to a temporary file (`workspace-tmp/` in the state directory, deleted after 12 hours).
+   - This is a behavior of the gemail-enabled ge only (ge itself is unchanged).
 
-## 7. 画面と主なキー
+## 7. The screen and main keys
 
-`ESC x mail` でメールの画面（RootTree `mail`）に切り替わり、左からメールボックス・一覧・本文の
-3 列の窓が並ぶ（初めては幅の約 19%・39%・42%。直した分割はワークスペースに保存され、次からはそれが戻る）。
-窓の移動は ge と同じ `C-x o`。`ESC x mail-new` で新しいメール。
+`ESC x mail` switches to the mail screen (RootTree `mail`): three columns from the left, mailboxes, message list and message
+(at first about 19%, 39% and 42% of the width; a split you adjust is saved in the workspace and restored next time).
+Move between windows with `C-x o` as in ge. `ESC x mail-new` writes a new message.
 
-各窓の下端（モード行の下）の 1 行（キー案内行）に、その窓で今使える主なキーが出る。全部のキーはメールボックス・一覧・
-アドレス帳の窓で `?`、本文・作成の窓で `C-c ?`。ミニバッファに一覧が出て、文字を打つと絞り込み、Enter でそのキーの
-動作を実行し、C-g で閉じる。案内行は `ESC x mail-key-hints` で出す・隠すを切り替えられる。全キーとコマンドは [keys.md](keys.md)。
+The row at the bottom of each window (below the mode line, the key hint row) shows the main keys usable there now. The full
+list opens with `?` in the mailbox, list and address book windows, and with `C-c ?` in the message and compose windows. It
+appears in the minibuffer: type to filter, Enter runs the key's action, C-g closes. `ESC x mail-key-hints` shows / hides the
+hint row. Every key and command: [keys.md](keys.md).
 
-| 窓 | よく使うキー |
+| Window | Frequent keys |
 |---|---|
-| メールボックス | カーソルで一覧に表示、Enter 一覧の窓へ、f 絞り込み、u 未読があるものだけ、Insert 作成、Delete 削除、F2 改名、M-c 再接続、M-n 新規 |
-| 一覧 | カーソルで本文を表示、Enter 本文の窓へ（既読にする）、Space 印、m 移動、d 削除、f 絞り込み、s 検索、M-r 返信、M-a 全員に返信、M-f 転送、M-n 新規、u 既読・未読、U 未読だけ、! フラグ、o・O 並べ替え |
-| 本文 | Space 半画面送る、M-h ヘッダ全表示、M-t HTML とテキスト、C-c C-s 添付を保存、C-c C-o 添付・URL を開く、M-r M-a M-f 返信・全員に返信・転送 |
-| 作成 | C-c C-c 送信、C-x C-s 保存（ファイルと Drafts）、C-c C-a 添付、C-c C-w 署名、C-c C-k 破棄、To・Cc・Bcc の行で C-c Tab（F3）か「,」で宛先の補完、From の行で C-c Tab（F3）なら差出人をほかのアカウントに |
+| Mailboxes | the cursor shows the mailbox in the list, Enter go to the list window, f filter, u only with unread, Insert create, Delete delete, F2 rename, M-c reconnect, M-n new |
+| List | the cursor shows the message, Enter go to the message window (marks it read), Space mark, m move, d delete, f filter, s search, M-r reply, M-a reply all, M-f forward, M-n new, u read / unread, U unread only, ! flag, o / O sort |
+| Message | Space half page down, M-h all headers, M-t HTML / text, C-c C-s save attachment, C-c C-o open attachment / URL, M-r M-a M-f reply / reply all / forward |
+| Compose | C-c C-c send, C-x C-s save (file and Drafts), C-c C-a attach, C-c C-w signature, C-c C-k discard, C-c Tab (F3) or "," on To / Cc / Bcc lines completes addresses, C-c Tab (F3) on the From line switches the sender to another account |
 
-`M-` は `ESC` を先に押しても打てる（M-r は ESC r）。
+`M-` can also be typed with `ESC` first (M-r is ESC r).
 
-下書きを選んだとき・返信・新規は、本文の窓が作成の窓に入れ替わる（分割しない）。送るかやめると本文に戻る。
-書きかけのまま一覧で別のメールを選んでも、作成の窓はそのまま（エコー行で知らせる）。本文・作成の窓のファイルは
-`.eml` で、ge の言語モード Mail でヘッダ・アドレス・引用・署名が色分けされる。
+Selecting a draft, replying or writing a new message replaces the message window with the compose window (no split). Sending
+or discarding goes back to the message. Selecting another message in the list while a draft is unfinished keeps the compose
+window (you are told on the echo line). The files of the message and compose windows are `.eml`, colored by ge's language mode
+Mail (headers, addresses, quotes, signature).
 
-作成の窓の下書きは次の形のテキスト（書けるヘッダは From・To・Cc・Bcc・Reply-To・Subject・Importance・Disposition-Notification-To・Attach）。
-いつも入れる Cc・Bcc・重要度・開封通知の要求と署名は、accounts.toml の `[compose]` と `[[signature]]` で決められる（[configuration.md](configuration.md) の 1.5・1.6）。
-ヘッダの誤りは送信・保存のときにその行へカーソルが移り、理由がエコー行に出る。送信の前に、宛先の一覧と、
-件名なし・添付の書き忘れ・外部ドメイン・重複の注意を出して y/n で確かめる。
+A draft in the compose window is text like this (headers you can write: From, To, Cc, Bcc, Reply-To, Subject, Importance,
+Disposition-Notification-To, Attach). The Cc, Bcc, importance, read-receipt request and signature to always insert are set with
+`[compose]` and `[[signature]]` of accounts.toml (1.5 and 1.6 of [configuration.md](configuration.md)).
+On a header error when sending or saving, the cursor moves to that line and the reason is shown on the echo line. Before
+sending, the recipients and warnings (no subject, attachment mentioned but missing, external domains, duplicates) are shown
+and you confirm with y/n.
 
 ```
-From: 山田 太郎 <me@example.jp>
-To: 佐藤 <sato@example.jp>
-Subject: 見積もりの件
-Attach: ~/doc/見積書.pdf
+From: Taro Yamada <me@example.jp>
+To: Sato <sato@example.jp>
+Subject: About the quotation
+Attach: ~/doc/quotation.pdf
 
-本文
+Body
 ```
 
-アドレス帳（vCard）は `ESC x mail-contacts` でアドレス帳の窓を開く（f 絞り込み、Enter 編集、M-n 新規、d 削除、
-m 印の人にメール、? 全キー）。編集は「名前: / メール: / 組織: / 電話: / タグ: / メモ:」の簡単な形式で、保存（C-x C-s）
-すると vCard に書き戻す。グループはタグで表す（`営業部/1課` のように階層にできる）。
+The address book (vCard) opens in its own window with `ESC x mail-contacts` (f filter, Enter edit, M-n new, d delete,
+m mail the marked people, ? all keys). Editing uses a simple form "Name: / Email: / Org: / Tel: / Tags: / Note:", and saving
+(C-x C-s) writes it back to the vCard. Groups are tags (hierarchical like `Sales/Team1`).
 
-窓ごとの動きの詳しいことは [leaf.md](leaf.md)。
+Details of each window: [leaf.md](leaf.md).
 
-## 8. ログと状態ディレクトリ
+## 8. Logs and the state directory
 
-| もの | 場所 |
+| What | Location |
 |---|---|
-| gemail の状態 | `$GEMAIL_STATE_DIR`、無ければ実行ファイル名に依らず `$XDG_STATE_HOME/<名前>`、無ければ `~/.local/state/<名前>`（名前の既定は gemail） |
-| gemail のログ | 状態ディレクトリの `gemail.log`（接続の失敗・認証の失敗・接続できたこと。画面を壊さないよう標準エラーには出さない） |
-| メールボックスの対応表・送信ジョブ | 状態ディレクトリの `accounts/<id>/` |
-| 作成中の下書き・添付の一時ファイル | 状態ディレクトリの `compose/`（下書きは `.eml` と `.json`、権限 600。送信・破棄で消す） |
-| 本文の窓が表示するファイル | 状態ディレクトリの `preview/`（権限 444。窓を閉じると消す） |
-| C-c C-o で開いた添付 | 状態ディレクトリの `open/`（権限 600。12 時間後、次に開くときに消す） |
-| メールの画面の作業領域 | 状態ディレクトリの `<名前>.ge-workspace`（ロックは `<名前>.ge-workspace.lock`） |
-| ge の作業領域 | `<ge の状態ディレクトリ>/default.ge-workspace`（ge の状態ディレクトリは `~/.local/state/<実行ファイル名>`。メールの画面は入らない） |
-| Provider のログ | Provider の標準エラー（systemd なら `journalctl --user -u imapprovider`） |
-| Provider のキャッシュ | `~/.local/state/imapprovider/cache/`（`cache_dir`） |
-| POP3 の対応表 | `<Maildir>/gemail-pop3/<name>.json` |
+| gemail state | `$GEMAIL_STATE_DIR`, otherwise `$XDG_STATE_HOME/<name>` regardless of the executable name, otherwise `~/.local/state/<name>` (default name gemail) |
+| gemail log | `gemail.log` in the state directory (connection failures, authentication failures, successful connections; not written to standard error so as not to break the screen) |
+| Mailbox maps and send jobs | `accounts/<id>/` in the state directory |
+| Drafts being written and temporary attachment files | `compose/` in the state directory (drafts are `.eml` and `.json`, mode 600; deleted when sent or discarded) |
+| Files shown by the message window | `preview/` in the state directory (mode 444; deleted when the window closes) |
+| Attachments opened with C-c C-o | `open/` in the state directory (mode 600; deleted after 12 hours, the next time one is opened) |
+| Workspace of the mail screen | `<name>.ge-workspace` in the state directory (lock `<name>.ge-workspace.lock`) |
+| ge's workspace | `<ge state directory>/default.ge-workspace` (ge's state directory is `~/.local/state/<executable name>`; the mail screen is not in it) |
+| Provider log | standard error of the Provider (`journalctl --user -u imapprovider` under systemd) |
+| Provider cache | `~/.local/state/imapprovider/cache/` (`cache_dir`) |
+| POP3 UIDL maps | `<Maildir>/gemail-pop3/<name>.json` |
 
-## 9. よくあるトラブル
+## 9. Troubleshooting
 
-| 症状 | 原因と対処 |
+| Symptom | Cause and remedy |
 |---|---|
-| アカウントの行が「接続中…」のまま／「オフライン 12秒後に再接続」 | サーバーに接続できない。アカウントを選ぶとモード行に理由が出る（`connection refused` なら待ち受けているものが無い。方式 A なら `bin/imapprovider` が動いているか、`listen` と `imap.server` のポートが同じかを確かめる。`i/o timeout` ならアドレスやファイアウォール）。`gemail.log` にも出る。M-c で今すぐ再接続 |
-| 「認証エラー」 | 利用者名かパスワードが違う。方式 A では `imap.username` が Provider の `[[users]] name` と同じか、パスワードが `hash-password` に渡したものと同じかを確かめる。自動では再試行しないので、直したら M-c |
-| 送信で「secret-tool is not installed」 | `keyring = true` だが secret-tool が無い。`password_file` か `password_env` に変える |
-| メールの画面に「unknown keys」 | 設定ファイルに知らないキーがある（綴りを確かめる） |
-| accounts.toml を直したのに、送信が前のサーバーのまま | 設定は最初に読んだものを使い続ける。`ESC x mail-reload-config` で読み直す。失敗した送信を `ESC x mail-send-retry` で送り直すと今の設定のサーバーで送るが、差出人は作ったときのままなので、address を直したなら新しく作って送る |
-| 送信の失敗の文 | 「アカウント home（自宅）、SMTP host:port、<段階> で失敗: …」。段階が接続ならサーバー名・ポート、TLS なら証明書、認証なら username とパスワードを確かめる |
-| 「password_file is empty」「needs exactly one of password, password_env, password_file, keyring」 | パスワードの指定が無いか 2 つ以上ある |
-| 「mode provider needs a loopback imap server」 | `mode = "provider"` で imap.server が 127.0.0.1 などでない。外部のサーバーなら `mode = "external"` |
-| Provider が「plaintext IMAP is allowed only on a loopback address」で起動しない | `listen` が loopback でないのに `[tls]` が無い |
-| 方式 A でいつも「認証エラー」 | テンプレートの `password_hash`（`REPLACE.WITH…`）を `hash-password` の出力に置き換えていない |
-| 使わない見本のアカウント（example.jp など）があって遅い | 接続できないアカウントは再接続を繰り返す。他のアカウントの表示は止めないが、使わないものは accounts.toml から外す |
+| The account row stays "connecting…" / "offline, reconnecting in 12s" | Cannot connect to the server. Selecting the account shows the reason on the mode line (`connection refused`: nothing is listening; in mode A check that `bin/imapprovider` runs and that the ports of `listen` and `imap.server` match. `i/o timeout`: address or firewall). It is also in `gemail.log`. M-c reconnects now |
+| "authentication error" | Wrong user name or password. In mode A check that `imap.username` equals the Provider's `[[users]] name`, and that the password is the one given to `hash-password`. It is not retried automatically; after fixing it, press M-c |
+| Sending says "secret-tool is not installed" | `keyring = true` but secret-tool is missing. Use `password_file` or `password_env` instead |
+| "unknown keys" on the mail screen | The settings file has an unknown key (check the spelling) |
+| accounts.toml was fixed but sending still uses the old server | The settings read first stay in use. Reload with `ESC x mail-reload-config`. Retrying a failed send with `ESC x mail-send-retry` uses the server of the current settings, but the sender stays as when the message was written; if you fixed `address`, write the message again |
+| A send failure message | It names the account, the SMTP server and the stage (connect, TLS, STARTTLS, EHLO, authentication, MAIL FROM, RCPT TO, DATA, saving to Sent). It follows the UI language: "account home (Home), SMTP host:port: failed at <stage>: …". At the connect stage check the server name and port; at TLS, the certificate; at authentication, username and password |
+| "password_file is empty", "needs exactly one of password, password_env, password_file, keyring" | No password is given, or two or more are |
+| "mode provider needs a loopback imap server" | `mode = "provider"` but imap.server is not 127.0.0.1 or similar. For an external server use `mode = "external"` |
+| The Provider does not start: "plaintext IMAP is allowed only on a loopback address" | `listen` is not loopback but there is no `[tls]` |
+| Always "authentication error" in mode A | The template's `password_hash` (`REPLACE.WITH…`) has not been replaced with the output of `hash-password` |
+| Slow because of unused sample accounts (example.jp etc.) | Accounts that cannot connect keep reconnecting. Other accounts are not blocked, but remove unused ones from accounts.toml |
 
-テストの動かし方は [README.md](../README.md#テスト) と [development.md](development.md)。
+How to run the tests: [development.md](development.md).

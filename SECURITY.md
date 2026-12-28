@@ -35,7 +35,7 @@ Only the latest commit of the default branch is supported. / 対応するのは�
 ## 秘密情報の扱い（日本語）
 
 - パスワードは `password_file`・`password_env`・OS のキーリング（`secret-tool`、Linux のみ）から、使うたびに読み出し、
-  メモリに持ち続けません。設定ファイルに平文で書く `password` も使えますが勧めません。
+  メモリに持ち続けません。設定ファイルに平文で書く `password` も使えますが勧めません（[docs/configuration.ja.md](docs/configuration.ja.md)）。
 - 設定・パスワードのファイル・TLS の鍵・状態ディレクトリ・アドレス帳は、自分だけが読めるように（ファイル 0600、
   ディレクトリ 0700）してください。`ESC x mail-fix-permissions`・`imapprovider check-permissions --fix` で確かめ、
   グループ・ほかの利用者の権限を外せます。

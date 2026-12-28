@@ -7,7 +7,7 @@ import (
 	"github.com/ge-editor/gemailclient/internal/configdoc"
 )
 
-// contrib/config/imapprovider.toml.ja・.en が読め、docs/configuration(.en).md と同じく
+// contrib/config/imapprovider.toml.ja・.en が読め、docs/configuration(.ja).md と同じく
 // Config の全キーを書いている。
 func TestTemplates(t *testing.T) {
 	want := configdoc.StructKeys(Config{})
@@ -28,7 +28,7 @@ func TestTemplates(t *testing.T) {
 			t.Errorf("%s: missing keys %v, unknown keys %v", path, a, b)
 		}
 	}
-	for _, doc := range []string{"configuration.md", "configuration.en.md"} {
+	for _, doc := range []string{"configuration.md", "configuration.ja.md"} {
 		path := filepath.Join("..", "docs", doc)
 		got, err := configdoc.DocKeys(path, "imapprovider.toml")
 		if err != nil {

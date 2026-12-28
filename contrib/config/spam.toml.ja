@@ -3,7 +3,7 @@
 # 置き場所：accounts.toml・imapprovider.toml と同じディレクトリ（ふつうは ~/.config/gemail/spam.toml）
 #   install -m 600 contrib/config/spam.toml.ja ~/.config/gemail/spam.toml
 # このファイルを置くとフィルタを使う（無ければ判定も学習もしない）。変えると次の判定から効く。
-# 「# キー = 値」の行は省略できるキーで、値は既定値か見本です。使い方は docs/spam.md にあります。
+# 「# キー = 値」の行は省略できるキーで、値は既定値か見本です。使い方は docs/spam.ja.md にあります。
 
 mode = "score"                    # score：一覧に J（迷惑）・?（不明）の印を付けるだけ、move：迷惑を迷惑メールのメールボックスに移す、off：使わない
 

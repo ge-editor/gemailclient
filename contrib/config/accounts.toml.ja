@@ -4,7 +4,7 @@
 #   install -m 600 contrib/config/accounts.toml.ja ~/.config/gemail/accounts.toml
 # 自分だけが読めるように（0600）してください。知らないキーがあるとエラーになります。
 # 「# キー = 値」の行は省略できるキーで、値は既定値か見本です。使うときは先頭の「# 」を外します。
-# 全キーの説明は docs/configuration.md にあります。
+# 全キーの説明は docs/configuration.ja.md にあります。
 #
 # example.jp のままのアドレス・サーバーは見本です。メールボックスの窓に「注意」が出ます。
 

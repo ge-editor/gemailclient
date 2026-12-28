@@ -72,7 +72,7 @@ var (
 	backticked = regexp.MustCompile("`([a-z][a-z0-9_]*)`")
 )
 
-// DocKeys は docs/configuration（.md・.en.md）の「## N. <heading>」の節の表の 1 列目に書いたキー。
+// DocKeys は docs/configuration（.md・.ja.md）の「## N. <heading>」の節の表の 1 列目に書いたキー。
 func DocKeys(path, heading string) ([]string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {

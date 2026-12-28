@@ -26,7 +26,7 @@ done
 bin=$root/bin/imapprovider
 case $config in /*) ;; *) config=$(pwd)/$config ;; esac
 [ -x "$bin" ] || { echo "$bin がありません。先に: (cd $root && go build -o bin/imapprovider ./cmd/imapprovider)" >&2; exit 1; }
-[ -f "$config" ] || { echo "設定ファイル $config がありません（docs/getting-started.md の 3 章）" >&2; exit 1; }
+[ -f "$config" ] || { echo "設定ファイル $config がありません（docs/getting-started.ja.md の 3 章）" >&2; exit 1; }
 case "$bin$config" in *" "*) echo "パスに空白があると使えません: $bin / $config" >&2; exit 1 ;; esac
 dir=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 unit=$dir/imapprovider.service

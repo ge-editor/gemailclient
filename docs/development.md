@@ -1,82 +1,83 @@
-# 開発の手引き
+# Development guide
 
-English: [development.en.md](development.en.md)
+日本語: [development.ja.md](development.ja.md)
 
-gemailclient に手を入れる人向けの文書。使い方は [getting-started.md](getting-started.md)。
+For people changing gemailclient. For using it, see [getting-started.md](getting-started.md).
 
-## モジュールとビルド
+## Modules and build
 
-| モジュール | 場所 | ge への依存 |
+| Module | Location | Depends on ge |
 |---|---|---|
-| `github.com/ge-editor/gemailclient` | リポジトリの一番上 | 無い（mailcore などが誤って gecore を import するとビルドエラーで気づける） |
-| `github.com/ge-editor/gemailclient/leaf` | `leaf/` | ある（gecore・editorleaf など。ルートは `replace ../` で同じリポジトリのものを使う） |
-| `gemailclient/verify/gomaildir` | `verify/gomaildir/` | 無い（go-maildir と Dovecot の互換を調べた検証プログラム） |
+| `github.com/ge-editor/gemailclient` | top of the repository | no (if mailcore or others import gecore by mistake, the build fails) |
+| `github.com/ge-editor/gemailclient/leaf` | `leaf/` | yes (gecore, editorleaf …; the root module comes from the same repository through `replace ../`) |
+| `gemailclient/verify/gomaildir` | `verify/gomaildir/` | no (verification program for go-maildir / Dovecot compatibility) |
 
 ```bash
-scripts/gen-gowork.sh ../ge     # go.work（コミットしない）。ge の clone か、go.work のある ge の開発用ディレクトリ
+scripts/gen-gowork.sh ../ge     # go.work (not committed). A ge clone, or a ge development directory with a go.work
 cmd/gemail/build.sh             # bin/gemail
 go build -o bin/imapprovider ./cmd/imapprovider
 ```
 
-- go.work は手元の ge のソースを使う。go.work なし（`GOWORK=off`）では leaf/go.mod に書いた公開版の ge のモジュールを使う。
-  両方で通ることを確かめる。
-- ge-dev にモジュールが増えたら（ビルドで `cannot find module providing package github.com/ge-editor/…`）、
-  `scripts/gen-gowork.sh` で go.work を作り直す。
-- `cmd/gemail/build.sh` は ge の main パッケージを必要とするので、go.work に ge のソースが要る。
-- go-imap v2 はフォーク（github.com/ge-editor/go-imap）を `replace` で使う。差し替え方は
-  [imapprovider.md](imapprovider.md) の「go-imap のフォーク」。
+- go.work uses your local ge source. Without go.work (`GOWORK=off`), the published ge modules listed in leaf/go.mod are used.
+  Make sure both pass.
+- When ge-dev gains a module (the build says `cannot find module providing package github.com/ge-editor/…`), run
+  `scripts/gen-gowork.sh` again to recreate go.work.
+- `cmd/gemail/build.sh` needs ge's main package, so go.work must contain the ge source.
+- go-imap v2 is used through a fork (github.com/ge-editor/go-imap) with `replace`. How to switch versions: "go-imap fork" in
+  [imapprovider.md](imapprovider.md).
 
-## テスト
+## Tests
 
 ```bash
-gofmt -l . leaf                                            # 何も出なければよい
-go vet ./... && go test -race ./...                        # ルート
-(cd leaf && go vet ./... && go test -race ./...)           # 窓（go.work あり）
-(cd leaf && GOWORK=off go test -race ./...)                # 窓（公開版の ge）
-LANG=C go test ./...                                       # ロケールに依らないこと
+gofmt -l . leaf                                            # should print nothing
+go vet ./... && go test -race ./...                        # root
+(cd leaf && go vet ./... && go test -race ./...)           # windows (with go.work)
+(cd leaf && GOWORK=off go test -race ./...)                # windows (published ge)
+LANG=C go test ./...                                       # independent of the locale
 GEMAIL_DOVECOT_IT=1 go test -race ./maildir ./imapprovider ./backend/imapclient ./mailcore/core
-cmd/gemail/build.sh /tmp/gemail-check                      # ビルドできること
-cmd/gemail/check-keys.sh                                   # メールの窓のキーが ge のキーに奪われないこと
+cmd/gemail/build.sh /tmp/gemail-check                      # it builds
+cmd/gemail/check-keys.sh                                   # ge does not take any key of the mail windows
 ```
 
-- テストはすべて 127.0.0.1 の模擬サーバー（`internal/mockpop3`、go-smtp の server、自前の IMAP Provider）か、
-  専用の Dovecot だけに接続する。実在のメールサーバーには接続しない。
-- `GEMAIL_DOVECOT_IT=1` は `internal/dovecottest` が一時ディレクトリにユーザー権限の Dovecot（127.0.0.1:10143）を
-  作って使い、終わると止める。システムの Dovecot の設定やサービスには触れない。10143 番が使用中なら失敗する。
-- テストは設定・状態のディレクトリを一時ディレクトリに向ける（`GEMAIL_STATE_DIR`・`XDG_STATE_HOME`・
-  `XDG_CONFIG_HOME`）。利用者の `~/.config`・`~/.local` に書かない。
+- All tests connect only to mock servers on 127.0.0.1 (`internal/mockpop3`, the go-smtp server, our own IMAP Provider) or to
+  a private Dovecot. They never connect to real mail servers.
+- With `GEMAIL_DOVECOT_IT=1`, `internal/dovecottest` creates an unprivileged Dovecot (127.0.0.1:10143) in a temporary directory,
+  uses it and stops it. The system Dovecot's configuration and service are not touched. The tests fail if port 10143 is in use.
+- Tests point the settings and state directories to temporary directories (`GEMAIL_STATE_DIR`, `XDG_STATE_HOME`,
+  `XDG_CONFIG_HOME`). They do not write to your `~/.config` or `~/.local`.
 
-## 文書とテストの照合
+## Documents checked by tests
 
-文書の一部は定義から作り、テストで食い違いを見つける。
+Parts of the documentation are generated from definitions, and tests detect mismatches.
 
-| 文書 | 元 | テスト | 直し方 |
+| Document | Source | Test | How to fix |
 |---|---|---|---|
-| [keys.md](keys.md)・[keys.en.md](keys.en.md) の `<!-- keys:… -->` の間 | 窓ごとのキーの表（`ui.KeyDef`）、窓の Ex コマンド、gemail のグローバルな Ex コマンド、i18n のカタログ | `TestKeysDoc`・`TestCommandsDoc`（leaf/） | `(cd leaf && GEMAIL_UPDATE_DOCS=1 go test -p 1 ./...)` |
-| [contrib/config/](../contrib/config/) のテンプレート、[configuration.md](configuration.md)・[configuration.en.md](configuration.en.md) の 1・2 章の表 | `account.Config`・`imapprovider.Config` の TOML のタグ | `TestTemplates`（account・imapprovider。spam.toml と [spam.md](spam.md) は spam） | 手で直す（テンプレートが読めること、キーの過不足を確かめる） |
+| between `<!-- keys:… -->` markers in [keys.md](keys.md) and [keys.ja.md](keys.ja.md) | key tables of each window (`ui.KeyDef`), the windows' Ex commands, gemail's global Ex commands, the i18n catalog | `TestKeysDoc`, `TestCommandsDoc` (leaf/) | `(cd leaf && GEMAIL_UPDATE_DOCS=1 go test -p 1 ./...)` |
+| templates in [contrib/config/](../contrib/config/), tables of chapters 1 and 2 of [configuration.md](configuration.md) and [configuration.ja.md](configuration.ja.md) | TOML tags of `account.Config` and `imapprovider.Config` | `TestTemplates` (account, imapprovider; spam.toml and [spam.md](spam.md): spam) | by hand (the templates must load, and no key may be missing or unknown) |
 
-設定のキーを足したら、構造体・テンプレート 2 つ（ja・en）・configuration.md 2 つ（ja・en）を直す。
-キーやコマンドを変えたら keys.md を書き直す。
+When adding a configuration key, update the struct, both templates (ja, en) and both configuration documents (ja, en).
+When changing keys or commands, regenerate keys.md and keys.ja.md.
 
-## 文書の決まり
+## Documentation rules
 
-- 文書は日本語（`<名前>.md`）と英語（`<名前>.en.md`）の 2 つ。先頭に互いへのリンクを置く。片方を直したらもう片方も直す。
-- 画面の文言は `i18n/ja.go`・`i18n/en.go` のカタログ（[leaf.md](leaf.md) の「言語（i18n）」）。
-- 例のアドレス・サーバーは例示用のドメイン（`example.jp`・`example.com` など）にする。gemail は例示用のドメインを
-  「見本のまま」と知らせるので、それを確かめないテストでは `home.arpa` などを使う。
-- 利用者名・ホスト名・実在のドメイン・パスワードを書かない。
+- Each document exists in English (`<name>.md`, the default) and Japanese (`<name>.ja.md`), linked to each other at the top. When you change
+  one, change the other.
+- UI strings are in the catalogs `i18n/ja.go` and `i18n/en.go` ("Languages (i18n)" in [leaf.md](leaf.md)).
+- Sample addresses and servers use example domains (`example.jp`, `example.com` …). gemail warns about example domains as
+  "left as a sample", so tests that do not check that warning use `home.arpa` or similar.
+- Do not write user names, host names, real domains or passwords.
 
-## 検証環境
+## Verification environments
 
-- [verify/dovecot/README.md](../verify/dovecot/README.md)：ユーザー権限の Dovecot 2.3（127.0.0.1:10143）。`./setup.sh` で設定を生成する。
-- [verify/gomaildir/README.md](../verify/gomaildir/README.md)：go-maildir v0.6.0 と Dovecot の Maildir 互換表。
+- [verify/dovecot/README.md](../verify/dovecot/README.md): an unprivileged Dovecot 2.3 (127.0.0.1:10143). `./setup.sh` generates its configuration.
+- [verify/gomaildir/README.md](../verify/gomaildir/README.md): Maildir compatibility table of go-maildir v0.6.0 and Dovecot.
 
-## 文書の地図（開発者向け）
+## Map of developer documents
 
-| 文書 | 内容 |
+| Document | Contents |
 |---|---|
-| [mailcore-design.md](mailcore-design.md) | mailcore の設計の記録（識別子・層・イベント） |
-| [imapclient-core.md](imapclient-core.md) | IMAP クライアント・Core・account の実装 |
-| [leaf.md](leaf.md) | ge のメールの窓の作りと動き |
-| [imapprovider.md](imapprovider.md) | IMAP Provider の実装とライブラリの選定 |
-| [pop3-smtp.md](pop3-smtp.md) | POP3 の受信と SMTP の送信（重複・消失を起こさない順序） |
+| [mailcore-design.md](mailcore-design.md) | Design record of mailcore (identifiers, layers, events) |
+| [imapclient-core.md](imapclient-core.md) | Implementation of the IMAP client, Core and account |
+| [leaf.md](leaf.md) | Structure and behavior of the mail windows for ge |
+| [imapprovider.md](imapprovider.md) | Implementation of the IMAP Provider and library choice |
+| [pop3-smtp.md](pop3-smtp.md) | Receiving with POP3 and sending with SMTP (ordering without duplicates or loss) |

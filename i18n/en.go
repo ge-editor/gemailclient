@@ -528,7 +528,7 @@ var en = map[string]string{
 	"compose.op.signature":                  "Signature",
 	"compose.err.importance":                "Importance must be high, normal or low: {value}",
 	"compose.err.onereceipt":                "Only one read-receipt address can be given",
-	"compose.signature.unset":               "No signatures are configured ([[signature]] in accounts.toml; see docs/configuration.en.md)",
+	"compose.signature.unset":               "No signatures are configured ([[signature]] in accounts.toml; see docs/configuration.md)",
 	"compose.signature.prompt":              "Signature to insert: ",
 	"compose.signature.none":                "(no signature)",
 	"compose.signature.inserted":            "Inserted the signature \"{name}\"",

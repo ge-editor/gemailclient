@@ -1,137 +1,143 @@
-# 自動振り分け（rules.toml）
+# Automatic sorting (rules.toml)
 
-English: [rules.en.md](rules.en.md)
+日本語: [rules.ja.md](rules.ja.md)
 
-届いたメールを、差出人・宛先・件名・本文・ヘッダで決めたメールボックスに移し、既読・フラグ・キーワードを付ける。
-規則のファイルは 1 つで、IMAP Provider（POP3 で取り込むとき）と gemail（外部 IMAP の新着）が同じものを使う。
+Moves incoming mail to mailboxes chosen by sender, recipients, subject, body and headers, and marks it read, flagged or with
+keywords. There is one rules file, used by both the IMAP Provider (when fetching with POP3) and gemail (new mail of
+external IMAP accounts).
 
-## 置き場所
+## Location
 
-`accounts.toml` と同じディレクトリの `rules.toml`。ふつうは `~/.config/gemail/rules.toml`（メールの名前を変えたときは
-`~/.config/<名前>/rules.toml`、`GEMAIL_CONFIG` で accounts.toml の場所を変えたときはその隣）。雛形は
-[contrib/config/rules.toml.ja](../contrib/config/rules.toml.ja)（英語のコメントは `.en`）。
+`rules.toml` in the directory of `accounts.toml`. Usually `~/.config/gemail/rules.toml` (with another mail name,
+`~/.config/<name>/rules.toml`; with `GEMAIL_CONFIG`, next to that accounts.toml). The template is
+[contrib/config/rules.toml.en](../contrib/config/rules.toml.en) (Japanese comments: `.ja`).
 
 ```bash
-install -m 600 contrib/config/rules.toml.ja ~/.config/gemail/rules.toml
+install -m 600 contrib/config/rules.toml.en ~/.config/gemail/rules.toml
 ```
 
-ファイルが無ければ規則なし（何もしない）。
+Without the file there are no rules (nothing happens).
 
-## どこで当てるか
+## Where rules are applied
 
-| 場面 | 当てるもの | 規則の `account` と比べる名前 |
+| When | Who applies them | Name compared with `account` of a rule |
 |---|---|---|
-| IMAP Provider が POP3 で取り込んだとき | Provider（INBOX ではなく行き先に置く） | `[[pop3]]` の `rules_account`（既定は `name`） |
-| 外部 IMAP のアカウント（`mode = "external"`）の INBOX に新しく届いたとき | gemail（メールの画面を開いている間） | アカウントの `id` |
-| `R`・`ESC x mail-apply-rules`（一覧の窓で） | gemail（今あるメール） | 一覧のメールボックスのアカウントの `id` |
+| The IMAP Provider fetched mail with POP3 | the Provider (puts it in the destination instead of INBOX) | `rules_account` of `[[pop3]]` (default `name`) |
+| New mail arrived in the INBOX of an external IMAP account (`mode = "external"`) | gemail (while the mail windows are open) | the account `id` |
+| `R` / `ESC x mail-apply-rules` (in the list window) | gemail (existing mail) | the `id` of the account of the listed mailbox |
 
-- Provider は `imapprovider.toml` の `rules_file`（既定は設定ファイルと同じディレクトリの `rules.toml`、`"off"` で使わない）を
-  読む。取得のたびに変わったか（更新時刻と大きさ）を見て読み直す。壊れていれば前の規則のまま使い、ログに理由を出す。
-- 行き先のメールボックスが無ければ作って購読する。作れなければ INBOX に置く（ログに出す）。
-- 取り込みの途中で止まっても、次の取得で記録した行き先に同じフラグで仕上げる（重複も消失もしない。[pop3-smtp.md](pop3-smtp.md)）。
-- Provider のログに「`isp: rules [請求書]: 仕事.請求`」のように、合った規則と行き先が出る。
+- The Provider reads `rules_file` of `imapprovider.toml` (default `rules.toml` in the directory of the configuration file;
+  `"off"` disables it). It checks for changes (modification time and size) at every fetch. If the file is broken, the
+  previous rules stay in use and the reason is logged.
+- A missing destination mailbox is created and subscribed. If it cannot be created, the mail goes to INBOX (logged).
+- If a fetch stops halfway, the next fetch finishes the delivery to the recorded destination with the same flags (no
+  duplicates, no loss; [pop3-smtp.md](pop3-smtp.md)).
+- The Provider log shows the matching rules and the destination, e.g. `isp: rules [invoices]: Work.Billing`.
 
-### gemail：外部 IMAP の新着
+### gemail: new mail of external IMAP accounts
 
-- メールの画面を開いて設定を読んだときから、外部 IMAP のアカウントの INBOX を見張り、届いたメールに規則を当てて
-  サーバーの上で移動（MOVE）・フラグ・キーワードを付ける。エコー行に「`work: 新着 2 通を振り分けました（仕事/請求 1, ML 1）`」、
-  `gemail.log` に 1 通ずつ合った規則と行き先が出る。エコー行の幅に収まらなければ、行き先を数の少ないものから
-  「ほか N か所」にまとめる（それでも長ければ末尾を …）。
-- どこまで当てたかの印を状態ディレクトリの `<アカウント>/autosort.json` に置く。gemail を閉じていた間に届いたものは、
-  次に開いたとき（と、つなぎ直したとき）に当てる。**初めて動かすときは、今あるメールには当てない**（今あるメールには
-  `mail-apply-rules` を使う）。1 回に見るのは新しいものから 1000 通まで。
-- 規則のファイルは、当てるたびに変わったか見て読み直す（gemail を開き直す必要はない）。壊れていれば前の規則のまま使い、
-  エコー行に理由を出す。
-- Provider のアカウント（`mode = "provider"`）の新着には gemail は当てない（Provider が POP3 で取り込むときに当てる）。
+- Once the mail windows are open and the configuration is read, gemail watches the INBOX of the external IMAP accounts
+  and applies the rules to arriving mail on the server (MOVE, flags, keywords). The echo line shows e.g.
+  `work: sorted 2 new messages (Work/Billing 1, ML 1)`, and `gemail.log` shows the matching rules and destination of
+  each message. If it does not fit the echo line, the destinations with the fewest messages are folded into "N more places"
+  (and if it is still too long, the end is cut with …).
+- A mark of how far it got is kept in `<account>/autosort.json` in the state directory. Mail that arrived while gemail was
+  closed is sorted the next time it opens (and after reconnecting). **The first time, existing mail is left alone** (use
+  `mail-apply-rules` for it). At most the 1000 newest messages are looked at in one go.
+- The rules file is checked for changes every time (no need to reopen gemail). If it is broken, the previous rules stay
+  in use and the reason is shown on the echo line.
+- gemail does not sort new mail of Provider accounts (`mode = "provider"`); the Provider does so when fetching with POP3.
 
-### `R`・`ESC x mail-apply-rules`：今あるメールに
+### `R` / `ESC x mail-apply-rules`: existing mail
 
-一覧の窓で、印を付けたメール（無ければ表示しているメールボックスの全部）に規則を当てる。先に
-「`120 通のうち 15 通を振り分けますか（仕事/請求 9, ML 6, フラグなど 3 通）?`」と数と行き先を見せ、`y` で動かす。
-既に既読・フラグ・キーワードが付いているものはその分を数えない。もう行き先のメールボックスにあるメールも動かさない。検索結果には使えない。
-迷惑メールの指定を解除したメール（`$NotJunk`）は、規則に合っても迷惑メールのメールボックスには移さない（新着に当てるときも同じ）。
+In the list window, applies the rules to the marked messages (or all messages of the listed mailbox). It first shows the
+counts and destinations, e.g. `Sort 15 of 120 messages (Work/Billing 9, ML 6, flags etc. on 3)?`, and moves them on `y`.
+Read / flagged state and keywords already present are not counted, and messages already in the destination stay where they are. A message marked as not
+junk (`$NotJunk`) is never moved to the junk mailbox by a rule (also when it is new mail). Not available for search results.
 
-窓が狭くて問いが 1 行に収まらないときは、ミニバッファに「`15/120 通を振り分けますか?`」とだけ出し、その下の
-ポップアップに「はい」「いいえ」と内訳（行き先ごとの数、既読などを変える数）を 1 行ずつ出す。`y` か `n` を打つか、
-「はい」「いいえ」を選んで Enter（C-g は いいえ）。結果の文も、収まらなければ上と同じように短くする。
+When the window is too narrow for the question, the minibuffer shows only `Sort 15 of 120 messages?`, and a popup below it
+lists Yes, No and the details (count per destination, number of messages whose read state etc. change), one per line. Type
+`y` or `n`, or choose Yes / No and press Enter (C-g is No). The result text is shortened in the same way when it does not fit.
 
-動かした後は、一覧の窓の `z`（`mail-undo`）で移動・既読・フラグ・キーワードをまとめて元に戻せる。
+Afterwards, `z` in the list window (`mail-undo`) undoes the moves together with the read state, flag and keyword changes.
 
-## 迷惑メールのフィルタとの関係
+## With the spam filter
 
-手元の迷惑メールのフィルタ（[spam.md](spam.md)）を使っているときは、規則を先に当て、`move` で行き先の決まらなかったメールだけを
-フィルタが判定する。必ず受信箱に残したいメールには `move = "INBOX"` の規則を書く。
+When the local spam filter ([spam.md](spam.md)) is in use, the rules come first, and the filter judges only the mail that no
+rule gave a destination with `move`. To always keep some mail in the Inbox, write a rule with `move = "INBOX"`.
 
-## 書き方
+## Format
 
 ```toml
 [[rule]]
-name = "請求書"                       # 表示とログ用（省略可）
-account = "home"                     # このアカウントだけ（省略するとすべて）
-match = "all"                        # if の条件を全部（all、既定）か、どれか 1 つ（any）
-stop = true                          # 合ったら後の規則を見ない
+name = "invoices"                    # for display and logs (optional)
+account = "home"                     # only this account (all when omitted)
+match = "all"                        # all conditions in if (all, default) or any one (any)
+stop = true                          # do not look at later rules after this one matched
 [rule.if]
-from = ["*@billing.example.jp"]
-subject = ["請求", "invoice"]
-body = ["お支払い", "ご請求金額"]
+from = ["*@billing.example.com"]
+subject = ["invoice", "bill"]
+body = ["amount due", "payment"]
 [[rule.if.header]]
-name = "X-Billing"                   # value を省くと「このヘッダがあれば」
-[rule.unless]                        # どれか 1 つに合えば、この規則は当てない
+name = "X-Billing"                   # without value: "if this header exists"
+[rule.unless]                        # if any one of these matches, the rule is not applied
 subject = ["re:^(re|fwd):"]
 [rule.then]
-move = "仕事/請求"                    # 移動先（階層は / で区切る）
-seen = true                          # 既読にする（省略すると変えない）
-flagged = true                       # フラグ
-keywords = ["$billing"]              # キーワード
+move = "Work/Billing"                # destination (levels separated by /)
+seen = true                          # mark read (unchanged when omitted)
+flagged = true                       # flag
+keywords = ["$billing"]              # keywords
 ```
 
-### 条件（`[rule.if]` と `[rule.unless]`）
+### Conditions (`[rule.if]` and `[rule.unless]`)
 
-| キー | 比べるもの |
+| Key | Compared with |
 |---|---|
-| `from` / `to` / `cc` | そのヘッダのアドレスと表示名（どちらかに合えばよい。表示名は RFC 2047 を復号したもの） |
-| `to_or_cc` | To か Cc のどちらか |
-| `subject` | 件名（復号したもの） |
-| `body` | 本文。text/plain と、HTML のタグを除いた文字の、どちらかに合えばよい |
-| `[[rule.if.header]]` の `name` と `value` | 任意のヘッダ（List-Id など）。`value` は文字列 1 つでも配列でもよい。省くとヘッダがあるかだけ見る |
+| `from` / `to` / `cc` | addresses and display names of that header (either may match; names decoded from RFC 2047) |
+| `to_or_cc` | either To or Cc |
+| `subject` | the subject (decoded) |
+| `body` | the body: either text/plain, or the text of HTML without tags |
+| `name` and `value` of `[[rule.if.header]]` | any header (List-Id …). `value` may be one string or an array. Without it, only the presence of the header is checked |
 
-- 項目の中の値は、どれか 1 つに合えばよい。項目どうしは `match = "all"` なら全部、`"any"` ならどれか 1 つ。
-  `body` も同じ 1 つの条件で、たとえば `from` と `body` を書けば、`all` は両方に合うもの、`any` はどちらかに合うもの。
-- `[rule.unless]` の項目は、どれか 1 つに合えばその規則を当てない。
-- 値の書き方（大文字小文字は区別しない）：
+- Any one value of a field is enough. Fields are combined with `match = "all"` (all of them) or `"any"` (any one).
+  `body` is one condition like the others: with `from` and `body`, `all` needs both to match and `any` needs either.
+- If any one field of `[rule.unless]` matches, the rule is not applied.
+- How to write values (case-insensitive):
 
-  | 書き方 | 意味 | 例 |
+  | Form | Meaning | Example |
   |---|---|---|
-  | ふつうの文字 | 部分一致 | `"請求"` |
-  | `*` か `?` を含む | ワイルドカード（値全体に合わせる） | `"*@example.jp"` |
-  | `re:` で始まる | 正規表現（Go の regexp） | `"re:^\\[dev\\]"`（TOML なので `\` は 2 つ） |
+  | plain text | substring | `"invoice"` |
+  | contains `*` or `?` | wildcard (matched against the whole value) | `"*@example.com"` |
+  | starts with `re:` | regular expression (Go regexp) | `"re:^\\[dev\\]"` (a TOML string, so double the `\`) |
 
-### 本文（`body`）
+### The body (`body`)
 
-- 見るのは原文の先頭 256 KiB まで。添付（テキストのファイルも）、画像の中の文字、暗号化された本文は見ない。
-- ふつうの文字（部分一致）は、行の折り返しで分かれた語にも合う。正規表現とワイルドカードは改行もそのまま見るので、
-  行の頭は `re:(?m)^`、途中の改行は `\\s*` のように書く。ワイルドカードは本文全体に合わせるので `"*語*"` と書く。
-- 返信の引用や署名の中の語にも合う。短い語を使うときは、`from` などと組み合わせて `match = "all"` にするとよい。
-- 本文を読むのは、`body` を使う規則の結果に要るときだけ（`all` でほかの条件が外れたとき、`any` でほかの条件に合ったときは、
-  読んでも結果が変わらないので読まない）。`body` を使う規則が無ければ読まない。外部 IMAP のアカウントでは、読むたびに
-  1 通ずつサーバーから取るので、メールの多いメールボックスへの `R` は時間がかかる。
-- 本文が読めなければ、そのまま動かすことはしない（POP3 の取り込みでは受信箱に置いてログに出す。gemail では中断して知らせ、
-  新着は、次に届いたときかつなぎ直したときに当て直す）。
+- Only the first 256 KiB of the source is examined. Attachments (text files too), text in images and encrypted bodies are not.
+- Plain text (substring) also matches words split by a line break. Regular expressions and wildcards see the line breaks as
+  they are: write `re:(?m)^` for the start of a line and `\\s*` for a possible break. A wildcard is matched against the whole
+  body, so write `"*word*"`.
+- Words in quoted replies and signatures match too. With short words, combine with `from` and so on, using `match = "all"`.
+- The body is read only when the result of a rule with `body` depends on it (not when another condition already failed with
+  `all`, or already matched with `any`: reading would not change the result). Without rules using `body` it is never read. On
+  external IMAP accounts each read is a request to the server, so `R` on a large mailbox takes time.
+- If the body cannot be read, the message is not moved blindly (POP3 fetching leaves it in the Inbox and logs it; gemail stops
+  and reports it; new mail is tried again at the next arrival or reconnection).
 
-### 動作（`[rule.then]`）
+### Actions (`[rule.then]`)
 
-| キー | 動作 |
+| Key | Action |
 |---|---|
-| `move` | 移動先（`仕事/請求` のように / で区切る）。最初に合った規則のものを使う |
-| `seen` | `true` で既読にする（`false` は未読のまま。省略すると変えない） |
-| `flagged` | `true` でフラグを付ける |
-| `keywords` | キーワード（`$` と英数字と `_ . -`）。合った規則の全部を付ける |
+| `move` | destination (levels separated by /, like `Work/Billing`). The first matching rule's destination is used |
+| `seen` | `true` marks read (`false` leaves it unread; unchanged when omitted) |
+| `flagged` | `true` flags |
+| `keywords` | keywords (`$`, letters, digits, `_ . -`). Those of every matching rule are added |
 
-- 規則は上から順に当てる。`stop = true` の規則に合ったら、後の規則は見ない。
-- `seen` と `flagged` は、後に合った規則が上書きする。
-- 知らないキー、条件の無い規則、動作の無い規則、壊れた正規表現はエラー（どの規則のどこかを出す）。
+- Rules are applied from the top. After a matching rule with `stop = true`, later rules are not looked at.
+- For `seen` and `flagged`, a later matching rule overrides an earlier one.
+- Unknown keys, rules without conditions, rules without actions and broken regular expressions are errors (the rule and
+  the place are reported).
 
-## 未対応
+## Not supported
 
-- 日付や大きさの条件、添付の中身の条件、転送・自動返信・削除の動作（Sieve の一部にあたるもの）。
-- サーバーの Sieve（ManageSieve）への書き出し。
+- Conditions on date, size or attachment contents, forward / auto-reply / delete actions (the parts of Sieve that do these).
+- Exporting to the server's Sieve (ManageSieve).

@@ -1,301 +1,302 @@
-# キー一覧
+# Keys
 
-メールの各窓のキーです（どの窓でも `?` で同じ一覧が出ます）。窓の移動・分割・閉じる（`C-x o`・`C-x 2`・`C-x 0` など）、
-ge 自身の ESC x のコマンド、本文・作成の窓の中の編集キーは ge と同じです。`M-x` は `Alt+x` か `ESC x` です。
+Keys of each mail window (`?` shows the same list in every window). Moving between, splitting and closing windows
+(`C-x o`, `C-x 2`, `C-x 0` …), ge's own ESC x commands and the editing keys in the message and compose windows are those of ge.
+`M-x` means `Alt+x` or `ESC x`.
 
-この一覧はテストで窓の定義と比べています。キーを変えたら `(cd leaf && GEMAIL_UPDATE_DOCS=1 go test -p 1 ./...)` で
-書き直してください。English: [keys.en.md](keys.en.md)
+This list is checked against the window definitions by the tests. After changing keys, regenerate it with
+`(cd leaf && GEMAIL_UPDATE_DOCS=1 go test -p 1 ./...)`. 日本語: [keys.ja.md](keys.ja.md)
 
-## ESC x のコマンド
+## ESC x commands
 
-どの窓でも使えるもの。窓ごとのコマンドは下の各窓の表にある。
+Commands available everywhere. Commands of each window are listed with that window below.
 
 <!-- keys:global -->
-| コマンド | 内容 |
+| Command | What it does |
 |---|---|
-| `mail` | メールの画面（RootTree "mail"）に切り替える。無ければ作って 3 つの窓を並べる。名前を付ける（mail work）とその名前に切り替える |
-| `mail-switch` | メールの名前を切り替える（設定・状態・アドレス帳・画面の組。Tab で補完） |
-| `mail-new` | 新しいメールを作る（メールの画面で） |
-| `mail-send` | このメールを送信する |
-| `mail-save-draft` | 下書きを保存する（ファイルと Drafts） |
-| `mail-attach` | ファイルを添付する |
-| `mail-discard` | 作成をやめる |
-| `mail-insert-group` | アドレス帳のグループ（タグ）の全員を宛先に足す |
-| `mail-insert-signature` | 署名を選んで入れる |
-| `mail-save-eml` | メール全体の原文を .eml ファイルに保存する（原文のバッファではそのメール） |
-| `mail-contacts` | アドレス帳の一覧を出す（引数で絞り込み、#タグ） |
-| `mail-contact-edit` | アドレス帳の連絡先（vCard）をエディタで開く。無ければ作る |
-| `mail-key-hints` | メールの窓の下端のキー案内行を出す・隠す |
-| `mail-reload-config` | accounts.toml を読み直し、変わったアカウントだけを作り直す（誤りがあれば今のまま） |
-| `mail-fix-permissions` | 設定・パスワード・状態・アドレス帳のファイルとディレクトリの権限を確かめ、グループ・ほかの利用者の権限を外す |
+| `mail` | Switch to the mail screen (RootTree "mail"); create it with three windows if missing. With a name (mail work), switch to that mail name |
+| `mail-switch` | Switch the mail name (settings, state, address book and screen; Tab completes) |
+| `mail-new` | Write a new message (on the mail screen) |
+| `mail-send` | Send this message |
+| `mail-save-draft` | Save the draft (file and Drafts) |
+| `mail-attach` | Attach a file |
+| `mail-discard` | Discard the message |
+| `mail-insert-group` | Add everyone of an address-book group (tag) as recipients |
+| `mail-insert-signature` | Choose a signature and insert it |
+| `mail-save-eml` | Save the source of the whole mail as an .eml file (in a source buffer, that mail) |
+| `mail-contacts` | Show the address book (an argument filters; #tag) |
+| `mail-contact-edit` | Open an address-book contact (vCard) in the editor; create it if missing |
+| `mail-key-hints` | Show / hide the key hint row at the bottom of the mail windows |
+| `mail-reload-config` | Reload accounts.toml and rebuild only changed accounts (keep the current ones on error) |
+| `mail-fix-permissions` | Check the permissions of settings, password, state and address-book files and directories, and remove group / other access |
 <!-- /keys:global -->
 
-## 窓ごとのキー
+## Keys per window
 
 <!-- keys:dir -->
 ```text
-メールボックスの窓 のキー
+Keys of the mailbox window
 
-【メールボックスの操作】
-  Enter                       開く
-  f                           絞り込み
-  + / Right                   開く
-  - / Left                    たたむ
-  M-n                         新規
-  Tab                         購読のみ
-  u                           未読ありのみ
-  M-c                         再接続
-  Insert                      作成
-  Delete                      削除
-  F2                          改名
-  S                           購読の切り替え
-  C-l                         取り直す
+[Mailboxes]
+  Enter                       open
+  f                           filter
+  + / Right                   expand
+  - / Left                    collapse
+  M-n                         new
+  Tab                         subscribed only
+  u                           with unread only
+  M-c                         reconnect
+  Insert                      create
+  Delete                      delete
+  F2                          rename
+  S                           subscribe / unsubscribe
+  C-l                         reload
 
-【カーソル】
-  Down / C-n / j              下へ
-  Up / C-p / k                上へ
-  PgDn / C-v                  次のページ
-  PgUp / M-v                  前のページ
-  Home / ESC <                先頭
-  End / ESC >                 末尾
+[Cursor]
+  Down / C-n / j              down
+  Up / C-p / k                up
+  PgDn / C-v                  next page
+  PgUp / M-v                  previous page
+  Home / ESC <                top
+  End / ESC >                 bottom
 
-【絞り込みの入力中（f で入る）】
-  Enter / C-g                 入力を抜ける（絞り込みはそのまま）
-  Backspace / C-h             1 文字消す
-  C-u                         全部消す（絞り込みの解除）
+[While typing a filter (f starts)]
+  Enter / C-g                 leave the input (keep the filter)
+  Backspace / C-h             delete a character
+  C-u                         clear all (remove the filter)
 
-【その他】
-  ?                           全キー
-  ESC x mail-reload-config    設定（accounts.toml）を読み直す
-  ESC x mail-fix-permissions  設定・状態のファイルの権限を直す
+[Other]
+  ?                           all keys
+  ESC x mail-reload-config    reload the settings (accounts.toml)
+  ESC x mail-fix-permissions  fix the permissions of settings and state files
 ```
 
-ESC x のコマンド（この窓で）
+ESC x commands (in this window)
 
-| コマンド | 内容 |
+| Command | What it does |
 |---|---|
-| `mail-dir-refresh` | メールボックスの一覧を取り直す |
-| `mail-create-mailbox` | 選んだメールボックスの下にメールボックスを作る |
-| `mail-delete-mailbox` | 選んだメールボックスを削除する |
-| `mail-rename-mailbox` | 選んだメールボックスの名前を変える |
-| `mail-toggle-subscribe` | 選んだメールボックスの購読を切り替える |
-| `mail-toggle-subscribed-only` | 購読しているものだけを表示する／すべて表示する |
-| `mail-compose` | 選んだアカウントで新しいメールを作る |
-| `mail-connect` | 選んだアカウントに今すぐ接続し直す |
+| `mail-dir-refresh` | Reload the list of mailboxes |
+| `mail-create-mailbox` | Create a mailbox under the selected one |
+| `mail-delete-mailbox` | Delete the selected mailbox |
+| `mail-rename-mailbox` | Rename the selected mailbox |
+| `mail-toggle-subscribe` | Subscribe to / unsubscribe from the selected mailbox |
+| `mail-toggle-subscribed-only` | Show only subscribed mailboxes / show all |
+| `mail-compose` | Write a new message from the selected account |
+| `mail-connect` | Reconnect the selected account now |
 <!-- /keys:dir -->
 
 <!-- keys:list -->
 ```text
-一覧の窓 のキー
+Keys of the list window
 
-【メールの操作】
-  Enter                 表示
-  Space / C-@           印
-  m                     移動
-  d                     削除
-  f                     絞り込み
-  s / C-s               検索
+[Messages]
+  Enter                 open
+  Space / C-@           mark
+  m                     move
+  d                     delete
+  f                     filter
+  s / C-s               search
 
-  M-r / ESC r           返信
-  M-a / ESC a           全員に返信
-  M-f / ESC f           転送
-  M-n / ESC n           新規
+  M-r / ESC r           reply
+  M-a / ESC a           reply all
+  M-f / ESC f           forward
+  M-n / ESC n           new
 
-  u                     既読・未読
-  !                     フラグ
-  c                     コピー
-  o                     ソートの項目
-  O                     昇順・降順
-  U                     未読だけ
-  R                     振り分けを実行（印のもの、無ければこのメールボックスの全部）
-  J                     迷惑メールに指定・解除（迷惑メールの中では受信箱に戻す、J の印なら印を外す）
-  z / C-_               メールの移動を元に戻す（移動・削除・迷惑メール・振り分け。C-/）
-  S                     アカウント全体を検索
-  b                     検索を解除
-  M-e                   削除済みを消去（expunge）
-  C-c C-b               アドレス帳に登録
-  C-l                   取り直す
+  u                     read/unread
+  !                     flag
+  c                     copy
+  o                     sort key
+  O                     ascending / descending
+  U                     unread only
+  R                     apply the sorting rules (marked, or all in this mailbox)
+  J                     junk / not junk (from Junk: back to the Inbox; marked J: clears the mark)
+  z / C-_               undo moving messages (move, delete, junk, sorting; C-/)
+  S                     search the whole account
+  b                     leave the search
+  M-e                   expunge deleted messages
+  C-c C-b               add to address book
+  C-l                   reload
 
-【カーソル】
-  Down / C-n / j        下へ
-  Up / C-p / k          上へ
-  PgDn / C-v            次のページ
-  PgUp / M-v            前のページ
-  Home / ESC <          先頭
-  End / ESC >           末尾
+[Cursor]
+  Down / C-n / j        down
+  Up / C-p / k          up
+  PgDn / C-v            next page
+  PgUp / M-v            previous page
+  Home / ESC <          top
+  End / ESC >           bottom
 
-【絞り込みの入力中（f で入る）】
-  Enter / C-g           入力を抜けて一覧に戻る（絞り込みはそのまま）
-  Backspace / C-h       1 文字消す
-  C-u                   全部消す（絞り込みの解除）
+[While typing a filter (f starts)]
+  Enter / C-g           leave the input and return to the list (keep the filter)
+  Backspace / C-h       delete a character
+  C-u                   clear all (remove the filter)
 
-【その他】
-  ?                     全キー
+[Other]
+  ?                     all keys
 ```
 
-ESC x のコマンド（この窓で）
+ESC x commands (in this window)
 
-| コマンド | 内容 |
+| Command | What it does |
 |---|---|
-| `mail-list-refresh` | 一覧を取り直す |
-| `mail-delete` | 選んだ（印を付けた）メールを削除する（既定はゴミ箱へ） |
-| `mail-toggle-seen` | 既読・未読を切り替える |
-| `mail-toggle-flagged` | フラグを切り替える |
-| `mail-toggle-mark` | 選んだメールに印を付ける・外す |
-| `mail-move` | メールを別のメールボックスに移動する |
-| `mail-undo` | 最後にメールを動かした操作（移動・削除・迷惑メールの指定と解除・振り分けの実行）を元に戻す（続けて実行すると、その前の操作） |
-| `mail-copy` | メールを別のメールボックスにコピーする |
-| `mail-sort` | 並べ方を変える |
-| `mail-sort-reverse` | 並び順を逆にする |
-| `mail-search` | このメールボックスを検索する |
-| `mail-search-account` | アカウントのすべてのメールボックスを検索する |
-| `mail-list-back` | 検索結果から元のメールボックスに戻る |
-| `mail-compose` | 新しいメールを作る |
-| `mail-reply` | 返信する |
-| `mail-reply-all` | 全員に返信する |
-| `mail-forward` | 転送する |
-| `mail-contact-add` | 差出人・宛先をアドレス帳に登録する（タグでグループ分け） |
-| `mail-expunge` | 削除の印（\Deleted）が付いたメールを消去する |
-| `mail-apply-rules` | 振り分けの規則（rules.toml）を今あるメールに当てる（印があれば印のもの、無ければこのメールボックスの全部。件数と行き先を見せて確かめる） |
-| `mail-dedupe` | 重複したメールを、一番先に届いた 1 通を残して削除する（印があれば印のもの、無ければこのメールボックスの全部の中で。件数を見せて確かめる） |
-| `mail-dedupe-account` | アカウントのメールボックスを 1 つずつ調べて、それぞれの中の重複したメールを削除する（ゴミ箱と下書きは除く。件数を見せて確かめる） |
-| `mail-mark-copies` | 未読のメールのうち、同じメールがゴミ箱やほかのメールボックスに先に届いているものに印を付ける（取り込み直しで戻ったものを探す。動かしはしない） |
-| `mail-toggle-junk` | 選んだ（印を付けた）メールを迷惑メールに指定する。迷惑メールのメールボックスの中と、J の印の付いたものは解除する |
-| `mail-junk` | 選んだ（印を付けた）メールを迷惑メールに指定して、迷惑メールのメールボックスに移す |
-| `mail-not-junk` | 迷惑メールの指定を解除して、受信箱に戻す |
-| `mail-spam-train` | 手元の迷惑メールのフィルタに、印のメール（無ければこのメールボックスの全部）を迷惑か正常かを選んで学ばせる |
-| `mail-spam-why` | 選んだメールを手元の迷惑メールのフィルタで判定し、点数と効いた語を見せる |
+| `mail-list-refresh` | Reload the list |
+| `mail-delete` | Delete the selected (marked) messages (to Trash by default) |
+| `mail-toggle-seen` | Toggle read / unread |
+| `mail-toggle-flagged` | Toggle the flag |
+| `mail-toggle-mark` | Mark / unmark the selected message |
+| `mail-move` | Move messages to another mailbox |
+| `mail-undo` | Undo the last operation that moved messages (move, delete, junk / not junk, sorting); again for the one before |
+| `mail-copy` | Copy messages to another mailbox |
+| `mail-sort` | Change the sort key |
+| `mail-sort-reverse` | Reverse the order |
+| `mail-search` | Search this mailbox |
+| `mail-search-account` | Search all mailboxes of the account |
+| `mail-list-back` | Return from the search results to the mailbox |
+| `mail-compose` | Write a new message |
+| `mail-reply` | Reply |
+| `mail-reply-all` | Reply to all |
+| `mail-forward` | Forward |
+| `mail-contact-add` | Add the sender / recipients to the address book (tags group them) |
+| `mail-expunge` | Expunge messages marked \Deleted |
+| `mail-apply-rules` | Apply the sorting rules (rules.toml) to existing messages (the marked ones, or all in this mailbox; shows counts and destinations to confirm) |
+| `mail-dedupe` | Delete duplicate messages, keeping the one that arrived first (among the marked ones, or all in this mailbox; shows the count to confirm) |
+| `mail-dedupe-account` | Check each mailbox of the account and delete the duplicates within it (not Trash and Drafts; shows the counts to confirm) |
+| `mail-mark-copies` | Mark the unread messages whose same message arrived earlier in Trash or another mailbox (finds mail that came back by being fetched again; moves nothing) |
+| `mail-toggle-junk` | Mark the selected (marked) messages as junk; in the junk mailbox, or when marked J, as not junk |
+| `mail-junk` | Mark the selected (marked) messages as junk and move them to the junk mailbox |
+| `mail-not-junk` | Mark the messages as not junk and move them back to the Inbox |
+| `mail-spam-train` | Train the local spam filter with the marked messages (or all in this mailbox), as junk or as good mail |
+| `mail-spam-why` | Judge the selected message with the local spam filter and show its score and the words that counted |
 <!-- /keys:list -->
 
 <!-- keys:preview -->
 ```text
-本文の窓 のキー
+Keys of the message window
 
-【メールの操作】
-  M-r                   返信
-  M-a                   全員に返信
-  M-f / C-c C-f         転送
-  M-n                   新規
-  Space                 半ページ送る
-  C-c C-o               添付・URL を開く
-  C-c C-s               添付・.eml を保存
-  M-t                   HTML・テキスト
-  M-h                   全ヘッダ
-  C-c C-u               未読にする
-  ! / C-c C-t           フラグ
-  Delete / C-c C-d      削除
-  C-_                   メールの移動を元に戻す（移動・削除・迷惑メール・振り分け。C-/）
-  C-c C-v               原文を表示
-  C-c C-l               省いた本文も読み込む
-  C-c C-b               アドレス帳に登録
+[Messages]
+  M-r                   reply
+  M-a                   reply all
+  M-f / C-c C-f         forward
+  M-n                   new
+  Space                 half page down
+  C-c C-o               open attachment / URL
+  C-c C-s               save attachment / .eml
+  M-t                   HTML / text
+  M-h                   all headers
+  C-c C-u               mark unread
+  ! / C-c C-t           flag
+  Delete / C-c C-d      delete
+  C-_                   undo moving messages (move, delete, junk, sorting; C-/)
+  C-c C-v               show the source
+  C-c C-l               load the rest of the body
+  C-c C-b               add to address book
 
-【ge のエディタのキー（代表的なもの）】
-  C-s                   本文の中を検索
-  C-Space               範囲選択の始め
-  M-w                   コピー
-  C-x o                 ほかの窓へ
-  M-u                   マークの一覧（ge）
-  M-p                   ファイルを開く（ge のクイックオープン）
+[ge editor keys (common ones)]
+  C-s                   search in the message
+  C-Space               start a selection
+  M-w                   copy
+  C-x o                 other window
+  M-u                   list of marks (ge)
+  M-p                   open a file (ge quick open)
 
-【その他】
-  C-c ?                 全キー
+[Other]
+  C-c ?                 all keys
 ```
 
-ESC x のコマンド（この窓で）
+ESC x commands (in this window)
 
-| コマンド | 内容 |
+| Command | What it does |
 |---|---|
-| `mail-preview-refresh` | メールを取り直す |
-| `mail-toggle-headers` | すべてのヘッダを表示する／主なものだけにする |
-| `mail-toggle-html` | HTML 本文（テキスト化）と text/plain 本文を切り替える |
-| `mail-save-attachment` | 添付ファイルを保存する |
-| `mail-mark-unread` | 未読に戻す |
-| `mail-toggle-flagged` | フラグを切り替える |
-| `mail-delete` | このメールを削除する |
-| `mail-undo` | 最後にメールを動かした操作（移動・削除・迷惑メールの指定と解除・振り分けの実行）を元に戻す（続けて実行すると、その前の操作） |
-| `mail-reply` | 返信する |
-| `mail-reply-all` | 全員に返信する |
-| `mail-forward` | 転送する |
-| `mail-contact-add` | 差出人・宛先をアドレス帳に登録する（タグでグループ分け） |
-| `mail-raw` | メールの原文を表示する（base64 の塊はまとめる） |
-| `mail-raw-full` | メールの原文を全部表示する（上限なし、まとめない） |
-| `mail-load-all` | 上限で省いた本文も全部読み込む |
+| `mail-preview-refresh` | Reload the message |
+| `mail-toggle-headers` | Show all headers / only the main ones |
+| `mail-toggle-html` | Switch between the HTML body (as text) and the text/plain body |
+| `mail-save-attachment` | Save an attachment |
+| `mail-mark-unread` | Mark as unread |
+| `mail-toggle-flagged` | Toggle the flag |
+| `mail-delete` | Delete this message |
+| `mail-undo` | Undo the last operation that moved messages (move, delete, junk / not junk, sorting); again for the one before |
+| `mail-reply` | Reply |
+| `mail-reply-all` | Reply to all |
+| `mail-forward` | Forward |
+| `mail-contact-add` | Add the sender / recipients to the address book (tags group them) |
+| `mail-raw` | Show the source of the mail (base64 blocks folded) |
+| `mail-raw-full` | Show the whole source of the mail (no limit, nothing folded) |
+| `mail-load-all` | Load the part of the body left out by the limit |
 <!-- /keys:preview -->
 
 <!-- keys:compose -->
 ```text
-作成の窓 のキー
+Keys of the compose window
 
-【メールの操作】
-  C-c C-c               送信
-  C-x C-s               下書き保存
-  C-c C-k               破棄
-  C-c C-a               添付
-  C-c C-o               添付を開く（Attach: の行。ほかは URL）
-  C-c C-s               添付を別の場所に保存（Attach: の行）
-  C-c Tab / F3          宛先の補完
-  C-c C-r               グループ
-  C-c C-w               署名
+[Messages]
+  C-c C-c               send
+  C-x C-s               save draft
+  C-c C-k               discard
+  C-c C-a               attach
+  C-c C-o               open attachment (Attach: line; elsewhere a URL)
+  C-c C-s               save the attachment elsewhere (Attach: line)
+  C-c Tab / F3          complete the address
+  C-c C-r               group
+  C-c C-w               signature
 
-【ge のエディタのキー（代表的なもの）】
-  C-s                   検索
-  C-Space               範囲選択の始め
-  M-w / C-w             コピー / 切り取り
-  C-y                   貼り付け
-  C-x i                 クリップボードから貼り付け
-  C-_                   元に戻す（C-/）
+[ge editor keys (common ones)]
+  C-s                   search
+  C-Space               start a selection
+  M-w / C-w             copy / cut
+  C-y                   paste
+  C-x i                 paste from the clipboard
+  C-_                   undo (C-/)
 
-【その他】
-  C-c ?                 全キー
+[Other]
+  C-c ?                 all keys
 ```
 
-ESC x のコマンド（この窓で）
+ESC x commands (in this window)
 
-| コマンド | 内容 |
+| Command | What it does |
 |---|---|
-| `mail-send-retry` | 失敗した送信を再試行する |
-| `mail-send-force` | 届いたか不明の送信を、二重に届くことを承知で送り直す |
+| `mail-send-retry` | Retry a failed send |
+| `mail-send-force` | Resend a message whose delivery is unknown, accepting it may arrive twice |
 <!-- /keys:compose -->
 
 <!-- keys:contacts -->
 ```text
-アドレス帳の窓 のキー
+Keys of the address book window
 
-【連絡先の操作】
-  Enter                 編集
-  f                     絞り込み
-  Space / C-@           印
-  m                     メール作成
-  M-n                   新規
-  d / Delete            削除
-  t                     タグ
-  c                     アドレスをコピー
-  E                     vCard を直接開く
-  C-l                   取り直す
+[Contacts]
+  Enter                 edit
+  f                     filter
+  Space / C-@           mark
+  m                     write mail
+  M-n                   new
+  d / Delete            delete
+  t                     tags
+  c                     copy the address
+  E                     open the vCard
+  C-l                   reload
 
-【カーソル】
-  Down / C-n / j        下へ
-  Up / C-p / k          上へ
-  PgDn / C-v            次のページ
-  PgUp / M-v            前のページ
-  Home / ESC <          先頭
-  End / ESC >           末尾
+[Cursor]
+  Down / C-n / j        down
+  Up / C-p / k          up
+  PgDn / C-v            next page
+  PgUp / M-v            previous page
+  Home / ESC <          top
+  End / ESC >           bottom
 
-【絞り込みの入力中（f で入る）】
-  Enter / C-g           入力を抜ける（絞り込みはそのまま）
-  Backspace / C-h       1 文字消す
-  C-u                   全部消す（絞り込みの解除）
+[While typing a filter (f starts)]
+  Enter / C-g           leave the input (keep the filter)
+  Backspace / C-h       delete a character
+  C-u                   clear all (remove the filter)
 
-【その他】
-  ?                     全キー
+[Other]
+  ?                     all keys
 ```
 
-ESC x のコマンド（この窓で）
+ESC x commands (in this window)
 
-| コマンド | 内容 |
+| Command | What it does |
 |---|---|
-| `mail-contacts-refresh` | アドレス帳を読み直す |
-| `mail-contact-new` | 新しい連絡先を作る |
-| `mail-contact-delete` | 連絡先を削除する |
+| `mail-contacts-refresh` | Reread the address book |
+| `mail-contact-new` | Create a contact |
+| `mail-contact-delete` | Delete contacts |
 <!-- /keys:contacts -->
 

@@ -17,7 +17,7 @@ gemailclient は MIT ライセンスです（[LICENSE](LICENSE)）。ここに�
 go-imap v2 is used through the fork [ge-editor/go-imap](https://github.com/ge-editor/go-imap)
 (`replace` in `go.mod` and `leaf/go.mod`). The fork adds OBJECTID (RFC 8474) MAILBOXID, server-side
 SORT (RFC 5256) and a fix for IDLE on dropped connections. It keeps the original MIT License
-(Copyright (c) 2013 The Go-IMAP Authors). See [docs/imapprovider.md](docs/imapprovider.md#go-imap-のフォーク).
+(Copyright (c) 2013 The Go-IMAP Authors). See [docs/imapprovider.md](docs/imapprovider.md#go-imap-fork).
 
 ## Direct dependencies / 直接の依存
 

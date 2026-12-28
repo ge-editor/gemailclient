@@ -3,7 +3,7 @@
 # Location: the directory of accounts.toml and imapprovider.toml (usually ~/.config/gemail/spam.toml)
 #   install -m 600 contrib/config/spam.toml.en ~/.config/gemail/spam.toml
 # The filter is in use when this file exists (without it nothing is judged or learned). Changes apply to the next message.
-# "# key = value" lines are optional keys with the default or an example. See docs/spam.en.md for how to use it.
+# "# key = value" lines are optional keys with the default or an example. See docs/spam.md for how to use it.
 
 mode = "score"                    # score: only mark J (junk) and ? (unsure) in the list, move: move junk to the junk mailbox, off: not used
 

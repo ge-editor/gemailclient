@@ -9,7 +9,7 @@ import (
 )
 
 // contrib/config の spam.toml の雛形：そのままで読めて既定値と同じ、全部のキーがあり、省略できるキーの
-// 値も読める。docs/spam.md の表にも全部のキーがある。
+// 値も読める。docs/spam.md・spam.ja.md の表にも全部のキーがある。
 func TestTemplates(t *testing.T) {
 	var keys []string
 	for i := range reflect.TypeFor[Config]().NumField() {
@@ -37,7 +37,7 @@ func TestTemplates(t *testing.T) {
 		if c != defaults() {
 			t.Errorf("%s: the shown defaults differ: %+v", path, c)
 		}
-		doc, err := os.ReadFile(map[string]string{"ja": "../docs/spam.md", "en": "../docs/spam.en.md"}[lang])
+		doc, err := os.ReadFile(map[string]string{"ja": "../docs/spam.ja.md", "en": "../docs/spam.md"}[lang])
 		if err != nil {
 			t.Fatal(err)
 		}

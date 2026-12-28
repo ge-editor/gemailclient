@@ -4,7 +4,7 @@
 #   install -m 600 contrib/config/imapprovider.toml.en ~/.config/gemail/imapprovider.toml
 # Keep it readable only by you (0600). Unknown keys stop the Provider from starting.
 # Lines like "# key = value" are optional keys showing the default or a sample value; remove "# " to use one.
-# Every key is described in docs/configuration.en.md; how the Provider works is in docs/imapprovider.en.md.
+# Every key is described in docs/configuration.md; how the Provider works is in docs/imapprovider.md.
 
 # listen = "127.0.0.1:1143"       # address to listen on. Without [tls], loopback only (127.0.0.0/8, ::1, localhost)
 # sync_interval = "10s"           # how often to look for mail delivered to the Maildir's new/ by other programs

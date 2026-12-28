@@ -1,31 +1,31 @@
-# 文書の目次
+# Documentation index
 
-English: [README.en.md](README.en.md)
+日本語: [README.ja.md](README.ja.md)
 
-どの文書も日本語（`<名前>.md`）と英語（`<名前>.en.md`）があります。
+Every document exists in English (`<name>.md`) and Japanese (`<name>.ja.md`).
 
-## 使う人向け（この順に読む）
+## For users (read in this order)
 
-| 文書 | 内容 |
+| Document | Contents |
 |---|---|
-| [getting-started.md](getting-started.md) | ビルド・設定・起動、画面と主なキー、よくあるトラブル |
-| [configuration.md](configuration.md) | 設定ファイル（accounts.toml・imapprovider.toml）の全キー、環境変数、ファイルの場所 |
-| [rules.md](rules.md) | 自動振り分けの規則（rules.toml）の書き方と、どこで当てるか |
-| [spam.md](spam.md) | 手元の迷惑メールのフィルタ（spam.toml）の使い方としくみ |
-| [keys.md](keys.md) | 全キーと ESC x のコマンド |
-| [imapprovider.md](imapprovider.md) | IMAP Provider（POP3 で受信するときに使う）のしくみ・対応コマンド・キャッシュ |
-| [../SECURITY.md](../SECURITY.md) | 秘密情報の扱いと脆弱性の連絡 |
+| [getting-started.md](getting-started.md) | Build, configure and start; the screen and main keys; troubleshooting |
+| [configuration.md](configuration.md) | Every key of the configuration files (accounts.toml, imapprovider.toml), environment variables, file locations |
+| [rules.md](rules.md) | Automatic sorting rules (rules.toml): format and where they are applied |
+| [spam.md](spam.md) | Local spam filter (spam.toml): how to use it and how it works |
+| [keys.md](keys.md) | Every key and ESC x command |
+| [imapprovider.md](imapprovider.md) | The IMAP Provider (used to receive with POP3): how it works, supported commands, cache |
+| [../SECURITY.md](../SECURITY.md) | Handling of secrets and reporting vulnerabilities |
 
-設定のテンプレート：[../contrib/config/](../contrib/config/)（`accounts.toml.ja`・`accounts.toml.en`・`imapprovider.toml.ja`・`imapprovider.toml.en`）。
-systemd のユーザーサービスの例：[../contrib/systemd/](../contrib/systemd/)。
+Configuration templates: [../contrib/config/](../contrib/config/) (`accounts.toml.en`, `accounts.toml.ja`, `imapprovider.toml.en`, `imapprovider.toml.ja`).
+Example systemd user service: [../contrib/systemd/](../contrib/systemd/).
 
-## 開発する人向け
+## For developers
 
-| 文書 | 内容 |
+| Document | Contents |
 |---|---|
-| [development.md](development.md) | モジュール、ビルド、テスト、文書とテストの照合、文書の決まり |
-| [mailcore-design.md](mailcore-design.md) | mailcore の設計の記録（識別子・層・イベント） |
-| [imapclient-core.md](imapclient-core.md) | IMAP クライアント（backend/imapclient）・Core（mailcore/core）・account |
-| [leaf.md](leaf.md) | ge のメールの窓（leaf/）の作りと動き |
-| [pop3-smtp.md](pop3-smtp.md) | POP3 の受信と SMTP の送信 |
-| [../verify/](../verify/) | Dovecot との互換性の検証環境（日本語のみ） |
+| [development.md](development.md) | Modules, build, tests, checking documents against the code, documentation rules |
+| [mailcore-design.md](mailcore-design.md) | Design record of mailcore (identifiers, layers, events) |
+| [imapclient-core.md](imapclient-core.md) | IMAP client (backend/imapclient), Core (mailcore/core), account |
+| [leaf.md](leaf.md) | The mail windows for ge (leaf/): structure and behavior |
+| [pop3-smtp.md](pop3-smtp.md) | Receiving with POP3 and sending with SMTP |
+| [../verify/](../verify/) | Compatibility checks with Dovecot (Japanese only) |

@@ -1,133 +1,132 @@
-# 外部 IMAP 接続（backend/imapclient）・Core（mailcore/core）・account
+# External IMAP connection (backend/imapclient), Core (mailcore/core) and account
 
-English: [imapclient-core.en.md](imapclient-core.en.md)
+日本語: [imapclient-core.ja.md](imapclient-core.ja.md)
 
-開発者向けの文書。設定の書き方は [configuration.md](configuration.md)。
+A document for developers. For writing the configuration, see [configuration.md](configuration.md).
 
 ```
-Leaf ── mailcore.Core（mailcore/core） ── mailcore.Backend（backend/imapclient） ── IMAP Provider / 外部 IMAP サーバー
-                                       └─ smtp.Sender（送信済み保存は Core.Append）
-account：設定ファイルから上のすべてを組み立てる
+Leaf ── mailcore.Core (mailcore/core) ── mailcore.Backend (backend/imapclient) ── IMAP Provider / external IMAP server
+                                       └─ smtp.Sender (saving to Sent uses Core.Append)
+account: builds all of the above from the configuration file
 ```
 
-方式 A（IMAP Provider）も方式 B（外部サーバー）も、Backend は IMAP クライアント 1 つ。
-テストの相手は自前の IMAP Provider と専用 Dovecot（127.0.0.1:10143）だけで、実在のサーバーには接続しない。
+Both mode A (IMAP Provider) and mode B (external server) use a single IMAP client as the Backend.
+Tests talk only to our own IMAP Provider and a private Dovecot (127.0.0.1:10143), never to real servers.
 
 ## backend/imapclient
 
-go-imap v2 の imapclient（ge-editor/go-imap のフォーク、docs/imapprovider.md）を使う。
+Uses imapclient of go-imap v2 (the ge-editor/go-imap fork, see [imapprovider.md](imapprovider.md)).
 
-| 項目 | 内容 |
+| Item | Details |
 |---|---|
-| 接続 | IMAPS（`tls`、既定）／STARTTLS（広告が無ければ認証前に失敗）／平文（`none`、loopback のみ）。TLS 1.2 以上、証明書は常に検証（`RootCAs` で CA を足せる。検証を切る設定は無い） |
-| 認証 | LOGIN、AUTHENTICATE PLAIN（既定は AUTH=PLAIN があれば PLAIN）、XOAUTH2、OAUTHBEARER。トークンは `TokenSource` から（OAuth のフローは持たない） |
-| 能力 | CAPABILITY → `BackendCaps`（MOVE、UIDPLUS、OBJECTID、SORT、CONDSTORE、SPECIAL-USE。IMAP4rev2 は MOVE・UIDPLUS 込み）。`DisableCaps` で個別に使わないようにできる（不具合の回避とテスト） |
-| メールボックス | LIST（RETURN SUBSCRIBED / CHILDREN / SPECIAL-USE、OBJECTID があれば STATUS (MAILBOXID)）、CREATE / DELETE / RENAME / SUBSCRIBE、STATUS。名前は UTF-8 で受け渡し、修正 UTF-7 は go-imap が変換 |
-| 一覧 | UID SEARCH（CHARSET UTF-8）、SORT があれば UID SORT（無ければ `KindUnsupported` → Core が並べる） |
-| 取得 | FETCH UID FLAGS ENVELOPE INTERNALDATE RFC822.SIZE BODYSTRUCTURE と References ヘッダ。本文は BODY.PEEK[section]（既読にしない） |
-| 変更 | STORE、UID COPY / MOVE（COPYUID から新しい UID）、UID EXPUNGE、APPEND（APPENDUID） |
-| MOVE 無し | COPY → STORE +\Deleted → UID EXPUNGE。UIDPLUS も無ければ、他の \Deleted を一時的に外して EXPUNGE し、付け直す |
-| 更新通知 | `Watch` が専用の接続で SELECT（読み取り専用）＋ IDLE（無ければ NOOP のポーリング）。EXISTS / EXPUNGE / FETCH を受けた順にシーケンス番号 → UID の表を直し、Added / Removed / FlagsChanged にする。他のメールボックスは STATUS のポーリング、LIST の比較で MailboxesChanged。見張りを始めたら Status を 1 度流す |
-| 切断 | 読むだけの操作は 1 度張り直してやり直す。書く操作はやり直さない（二重適用を避ける）。`Watch` は Lost を流して `KindUnavailable` で戻り、張り直しと指数バックオフは Core が行う |
-| 取り消し | ctx が取り消されたらコマンド用の接続を閉じて `KindCanceled`（次の呼び出しで張り直す） |
-| UIDVALIDITY | 呼び出しに渡された値と SELECT の値が違えば `KindStale` |
-| キャッシュ | 一覧用の情報を (メールボックス名, UIDVALIDITY, UID) をキーにメモリに持つ（LRU、2 万件）。UID と UIDVALIDITY が同じなら中身は変わらないので矛盾しない。フラグは毎回取る |
-| エラー | 応答コード（AUTHENTICATIONFAILED、NONEXISTENT、ALREADYEXISTS、OVERQUOTA など）とネットワークのエラーを `mailcore.ErrorKind` に変換 |
+| Connection | IMAPS (`tls`, default) / STARTTLS (fails before authentication if not advertised) / plain (`none`, loopback only). TLS 1.2 or later; certificates are always verified (`RootCAs` can add CAs; there is no setting to disable verification) |
+| Authentication | LOGIN, AUTHENTICATE PLAIN (default is PLAIN when AUTH=PLAIN is advertised), XOAUTH2, OAUTHBEARER. Tokens come from a `TokenSource` (no OAuth flow is included) |
+| Capabilities | CAPABILITY → `BackendCaps` (MOVE, UIDPLUS, OBJECTID, SORT, CONDSTORE, SPECIAL-USE; IMAP4rev2 implies MOVE and UIDPLUS). `DisableCaps` turns individual ones off (to work around bugs, and for tests) |
+| Mailboxes | LIST (RETURN SUBSCRIBED / CHILDREN / SPECIAL-USE, STATUS (MAILBOXID) when OBJECTID exists), CREATE / DELETE / RENAME / SUBSCRIBE, STATUS. Names are passed as UTF-8; go-imap converts modified UTF-7 |
+| Listing | UID SEARCH (CHARSET UTF-8), UID SORT when SORT exists (otherwise `KindUnsupported` → Core sorts) |
+| Fetching | FETCH UID FLAGS ENVELOPE INTERNALDATE RFC822.SIZE BODYSTRUCTURE and the References header. Bodies with BODY.PEEK[section] (does not mark as read) |
+| Changes | STORE, UID COPY / MOVE (new UIDs from COPYUID), UID EXPUNGE, APPEND (APPENDUID) |
+| Without MOVE | COPY → STORE +\Deleted → UID EXPUNGE. Without UIDPLUS too, other \Deleted flags are temporarily removed, EXPUNGE is run and they are set again |
+| Updates | `Watch` uses a dedicated connection with SELECT (read-only) + IDLE (NOOP polling if IDLE is missing). EXISTS / EXPUNGE / FETCH update the sequence → UID table in the order received and become Added / Removed / FlagsChanged. Other mailboxes are polled with STATUS; comparing LIST gives MailboxesChanged. When watching starts, Status is sent once |
+| Disconnection | Read-only operations reconnect once and retry. Writing operations are not retried (to avoid applying them twice). `Watch` sends Lost and returns `KindUnavailable`; reconnecting and exponential backoff are done by Core |
+| Cancellation | When ctx is canceled, the command connection is closed and `KindCanceled` returned (the next call reconnects) |
+| UIDVALIDITY | `KindStale` if the value passed in differs from the one of SELECT |
+| Cache | List data in memory keyed by (mailbox name, UIDVALIDITY, UID) (LRU, 20,000 entries). With the same UID and UIDVALIDITY the content never changes, so it stays consistent. Flags are fetched every time |
+| Errors | Response codes (AUTHENTICATIONFAILED, NONEXISTENT, ALREADYEXISTS, OVERQUOTA …) and network errors are mapped to `mailcore.ErrorKind` |
 
-## mailcore/core（Core の実装）
+## mailcore/core (the Core implementation)
 
-- **API はすべて ctx 付きでブロックする**。Leaf は UI ゴルーチンから直接呼ばず、自分のゴルーチンで呼んで結果を `screen.Post` で戻す（パッケージの doc に明記）。
-- **MailboxID**：
-  - サーバーが OBJECTID を返せば `<account>:x<MAILBOXID>`。
-  - 返さなければ `<account>:t<乱数>` を割り当て、名前との対応を `<StateDir>/<account>/mailboxes.json` に原子的に保存する。
-  - ge から改名したときは対応表を書き換えて ID を保つ（子も）。ge の外で改名・削除されたものは、次の LIST で対応を捨てる。
-- **MessageID**：`<MailboxID>#<UIDVALIDITY>.<UID>`。
-  - UIDVALIDITY が今と違えば `KindStale`。同時に `EventMailboxInvalidated` を出す。
-  - OBJECTID のサーバーでメールボックスが消されて作り直された（MAILBOXID が変わった）場合は `KindNotFound`。
-- **一覧**：
-  - SORT があればサーバーで並べ、無ければ全件の一覧情報を取って Core で並べる。並べ方は件名の Re:/Fwd: を除く、日付が無ければ INTERNALDATE を使う、の 2 点で IMAP SORT に近づけた。
-  - ページングは Offset / Limit（既定 100 件）。
-  - 添付の有無の絞り込みは BODYSTRUCTURE で行う。
-- **本文**：
-  - BODYSTRUCTURE から本文のパートを選ぶ。multipart/alternative では text/plain と text/html の両方、mixed では最初のもの。
-  - 添付は、名前付きのパートか、text 以外の末端。
-  - `Text` は転送符号化（base64 / QP）を外し、UTF-8 に変換する。
-    - 対応する文字コード：ISO-2022-JP、Shift_JIS（cp932・windows-31j などの別名を含む）、EUC-JP、その他 WHATWG のもの。
-    - charset の指定が無い・不明・us-ascii なのに 8 ビットのときは推測する（ESC → ISO-2022-JP、UTF-8 として正しい → UTF-8、EUC の範囲 → EUC-JP、それ以外 → Shift_JIS）。
-  - 原文は `OpenRaw` / `OpenPart` でそのまま取れる。
-  - ヘッダの値は RFC 2047 をデコードし、符号化されていない生の 8 ビットも推測して直す。
-- **削除**：
-  - 既定はゴミ箱へ移動する。ゴミ箱は SPECIAL-USE の `\Trash`、無ければ Trash などのよくある名前で探し、それも無ければ作る。
-  - ゴミ箱の中のメールを消すと、\Deleted を付けてそのメールだけ EXPUNGE する。
-  - mark（印だけ）と expunge（すぐ消す）も選べる。
-- **複数 ID の操作**：メールボックスごとにまとめて Backend を呼ぶ。一部だけ失敗したら `Error.Partial` に内訳を入れる。
-- **イベント**：
-  - アカウントごとのゴルーチンが、接続と `Watch` を指数バックオフ（1 秒〜5 分）で繰り返す。認証の失敗では自動で再試行せず、`Connect` を待つ。
-  - Backend の更新を `EventMessagesAdded` / `Removed` / `FlagsChanged` / `MailboxStatus` / `MailboxesChanged` にする。
-  - 見張りが切れたら `EventResync` を出す。張り直した見張りが始まったら、もう一度 `EventResync` を出す（切れていた間の変更を取り直させるため）。
-  - Core 自身の変更（フラグ、移動、削除、追加）でもイベントを出す。
-  - 購読チャネルがあふれたら、溜まっていたものを捨てて `EventResync` を 1 つ入れる。
-- **接続状態**：Online / Offline / Connecting / Error（認証）。Offline の間は前回の一覧（メールボックス）を返す。
-  - Connecting は最初の接続（と `Connect`）の間だけ。接続できなければ Offline になり、`Account.LastError`（理由）と
-    `Account.RetryAt`（次の自動再接続）を持つ。再試行の間は Offline のまま変えない（表示が接続中と入れ替わらない）。
-  - 再接続を待っている間の `Mailboxes` は接続を試さずにすぐ返る（応答しないサーバーで呼び出し側を待たせない）。
-  - 接続の失敗・認証の失敗・接続できたことは Options.Logger に書く（同じ失敗は 1 度だけ。パスワードは含まれない）。
+- **Every API takes ctx and blocks.** Leafs do not call it from the UI goroutine directly; they call it in their own goroutine and bring the result back with `screen.Post` (stated in the package doc).
+- **MailboxID**:
+  - If the server returns OBJECTID: `<account>:x<MAILBOXID>`.
+  - Otherwise `<account>:t<random>` is assigned, and the mapping to names is saved atomically in `<StateDir>/<account>/mailboxes.json`.
+  - Renames done from ge rewrite the map and keep the ID (children too). Mailboxes renamed or deleted outside ge lose their mapping at the next LIST.
+- **MessageID**: `<MailboxID>#<UIDVALIDITY>.<UID>`.
+  - If UIDVALIDITY differs from the current one, `KindStale`, together with `EventMailboxInvalidated`.
+  - On an OBJECTID server, if the mailbox was deleted and recreated (MAILBOXID changed), `KindNotFound`.
+- **Listing**:
+  - With SORT the server sorts; otherwise all list data is fetched and Core sorts. Two points bring it close to IMAP SORT: Re:/Fwd: are removed from subjects, and INTERNALDATE is used when there is no date.
+  - Paging is Offset / Limit (default 100).
+  - Filtering by attachment uses BODYSTRUCTURE.
+- **Bodies**:
+  - The body part is chosen from BODYSTRUCTURE: both text/plain and text/html in multipart/alternative, the first one in mixed.
+  - Attachments are named parts or non-text leaves.
+  - `Text` removes the transfer encoding (base64 / QP) and converts to UTF-8.
+    - Supported charsets: ISO-2022-JP, Shift_JIS (including aliases such as cp932 and windows-31j), EUC-JP, and the other WHATWG ones.
+    - Without a charset, with an unknown one, or with us-ascii but 8-bit data, it guesses (ESC → ISO-2022-JP, valid UTF-8 → UTF-8, EUC range → EUC-JP, otherwise Shift_JIS).
+  - The raw message is available as is with `OpenRaw` / `OpenPart`.
+  - Header values are decoded from RFC 2047, and raw 8-bit values without encoding are also guessed and fixed.
+- **Deleting**:
+  - The default moves to Trash. Trash is SPECIAL-USE `\Trash`, otherwise a common name such as Trash, otherwise it is created.
+  - Deleting a message in Trash sets \Deleted and EXPUNGEs only that message.
+  - mark (only the flag) and expunge (delete at once) can be chosen too.
+- **Operations on several IDs**: grouped per mailbox when calling the Backend. If only some fail, `Error.Partial` holds the details.
+- **Events**:
+  - A goroutine per account repeats connecting and `Watch` with exponential backoff (1 second to 5 minutes). Authentication failures are not retried automatically; it waits for `Connect`.
+  - Backend updates become `EventMessagesAdded` / `Removed` / `FlagsChanged` / `MailboxStatus` / `MailboxesChanged`.
+  - When watching is lost, `EventResync` is sent. When the re-established watch starts, `EventResync` is sent again (to fetch changes made while disconnected).
+  - Core's own changes (flags, moves, deletes, appends) also produce events.
+  - If a subscriber channel overflows, the queued events are dropped and one `EventResync` is put in.
+- **Connection state**: Online / Offline / Connecting / Error (authentication). While Offline, the previous mailbox list is returned.
+  - Connecting is only during the first connection (and `Connect`). If it cannot connect it becomes Offline with `Account.LastError` (the reason) and `Account.RetryAt` (the next automatic reconnect). It stays Offline between retries (the display does not flip to connecting).
+  - While waiting to reconnect, `Mailboxes` returns at once without trying to connect (callers are not kept waiting by an unresponsive server).
+  - Connection failures, authentication failures and successful connections are written to Options.Logger (the same failure once; passwords are never included).
 
 ## account
 
-設定ファイル（accounts.toml）を読み、検証して、Backend・Core・Sender を組み立てる。キーの一覧は
-[configuration.md](configuration.md) の 1 章、テンプレートは [contrib/config/accounts.toml.ja](../contrib/config/accounts.toml.ja)。
+Reads the configuration file (accounts.toml), validates it and builds the Backend, Core and Sender. The keys are listed in
+chapter 1 of [configuration.md](configuration.md); the template is [contrib/config/accounts.toml.en](../contrib/config/accounts.toml.en).
 
-- パスワードの取り出し方は、使うたびに環境変数・ファイル（1 行目）・キーリング（Linux は `secret-tool`）のどれか 1 つ。
-  - `password` の平文も書けるが勧めない。
-  - `secret-tool` が無い環境ではエラーで、環境変数かファイルを使うよう案内する（テストは `secret-tool` の代わりのスクリプトで行う）。
-- `Build` が作るもの：
-  - Backend → Core。
-  - SMTP があれば `smtp.Sender`。送信済みは Core の Append で `\Sent`（無ければ `Sent` を作る）に `\Seen` で保存する。送信後の下書きは、ゴミ箱に入れずにそのメールだけ消す。
-- OAuth2（xoauth2 / oauthbearer）のトークンは `BuildOptions.Tokens` で渡す。
+- The password is taken each time it is needed from exactly one of an environment variable, a file (first line) or the keyring (`secret-tool` on Linux).
+  - Plain-text `password` can be written but is discouraged.
+  - Without `secret-tool` it is an error that suggests using an environment variable or a file (tests use a stand-in script for `secret-tool`).
+- What `Build` makes:
+  - Backend → Core.
+  - With SMTP, an `smtp.Sender`. Sent mail is saved with Core's Append to `\Sent` (creating `Sent` if missing) with `\Seen`. After sending, the draft is deleted (only that message, not via Trash).
+- Tokens for OAuth2 (xoauth2 / oauthbearer) are passed with `BuildOptions.Tokens`.
 
-## テスト
+## Tests
 
 ```bash
 go test -race ./backend/... ./mailcore/... ./account
-GEMAIL_DOVECOT_IT=1 go test -race ./backend/... ./mailcore/...   # 専用 Dovecot でも
+GEMAIL_DOVECOT_IT=1 go test -race ./backend/... ./mailcore/...   # with the private Dovecot too
 ```
 
-- backend：同じスイートを Provider と専用 Dovecot で実行する。
-  - CAPABILITY / DisableCaps。
-  - 日本語フォルダの作成・子の改名・購読・削除。MAILBOXID が改名で変わらないこと（Provider）、Dovecot では空であること。
-  - ISO-2022-JP のメールの取得。エンベロープは日本語、RFC 2231 の添付名、PEEK、キャッシュ。
-  - フラグ・キーワード、古い UIDVALIDITY で KindStale。
-  - SEARCH：日本語の件名、OR、未読、本文。SORT（Provider と Dovecot。SORT を切ると KindUnsupported）。
-  - MOVE / UIDPLUS を切った代替手順。他の \Deleted を巻き込まないことも確かめた。
-  - IDLE とポーリングでの Added / FlagsChanged / Removed、他のメールボックスの STATUS、メールボックスの増減。
-  - TCP プロキシで切断したとき：張り直しと Lost、サーバー停止中の KindUnavailable、取り消し。
-  - 認証の失敗（パスワードはエラーに出ない）、LOGIN / PLAIN、STARTTLS の無いサーバーに認証情報を送らないこと、XOAUTH2 の形式。
-- core：Provider（OBJECTID あり）、Provider（OBJECTID を切る → 対応表の経路）、専用 Dovecot（OBJECTID 無し → 対応表の経路）で実行する。
-  - ID の形式。改名で ID（子とメールも）が変わらないこと。対応表の保存と再起動後の一致。
-  - ISO-2022-JP（①・髙を含む）、生の Shift_JIS の件名、charset の無い EUC-JP の変換。添付、原文の一致。
-  - 日付順・到着順の逆順とページング、未読・添付の絞り込み、全メールボックスの検索。一部失敗の Partial。
-  - ゴミ箱への削除（MOVE / UIDPLUS を切った場合も）、ゴミ箱の中からの削除、移動の新しい ID。
-  - 消して作り直したメールボックス：対応表の経路では KindStale と EventMailboxInvalidated、OBJECTID の経路では KindNotFound。
-  - IDLE からの EventMessagesAdded とその ID での取得、切断 → Offline → バックオフで再接続 → Resync → 再び通知が届くこと。
-  - イベントのあふれ、フィルタ。
-- account：設定の検証、パスワードの取り出し、設定のテンプレート（TestTemplates）。Provider と模擬 SMTP での送信 → 送信済み保存 → 下書きの削除。
+- backend: the same suite runs against the Provider and the private Dovecot.
+  - CAPABILITY / DisableCaps.
+  - Creating Japanese folders, renaming with children, subscribing, deleting. MAILBOXID unchanged by renames (Provider), empty on Dovecot.
+  - Fetching ISO-2022-JP mail: Japanese envelope, RFC 2231 attachment names, PEEK, cache.
+  - Flags and keywords, KindStale with an old UIDVALIDITY.
+  - SEARCH: Japanese subjects, OR, unread, body. SORT (Provider and Dovecot; KindUnsupported with SORT disabled).
+  - The fallback with MOVE / UIDPLUS disabled, including not touching other \Deleted messages.
+  - Added / FlagsChanged / Removed by IDLE and by polling, STATUS of other mailboxes, mailboxes added and removed.
+  - Disconnecting through a TCP proxy: reconnection and Lost, KindUnavailable while the server is down, cancellation.
+  - Authentication failure (the password does not appear in errors), LOGIN / PLAIN, not sending credentials to a server without STARTTLS, the XOAUTH2 format.
+- core: runs with the Provider (OBJECTID), the Provider with OBJECTID disabled (the map path) and the private Dovecot (no OBJECTID → the map path).
+  - ID formats. IDs (of children and messages too) unchanged by renames. Saving the map and matching after restart.
+  - ISO-2022-JP (including ① and 髙), raw Shift_JIS subjects, EUC-JP without a charset. Attachments, raw messages identical.
+  - Date order and reversed arrival order with paging, unread and attachment filters, searching all mailboxes. Partial for partial failures.
+  - Deleting to Trash (also with MOVE / UIDPLUS disabled), deleting inside Trash, new IDs after moves.
+  - Mailboxes deleted and recreated: KindStale and EventMailboxInvalidated on the map path, KindNotFound on the OBJECTID path.
+  - EventMessagesAdded from IDLE and fetching by that ID; disconnect → Offline → backoff and reconnect → Resync → notifications arrive again.
+  - Event overflow, filters.
+- account: configuration validation, taking passwords, the configuration templates (TestTemplates). Sending through the Provider and a mock SMTP → saving to Sent → deleting the draft.
 
-## 残課題
+## Open issues
 
-- **gemail 側のキャッシュはメモリだけ**。再起動すると一覧情報を取り直す（方式 A では IMAP Provider がディスクに一覧の情報をキャッシュするので速い。[imapprovider.md](imapprovider.md)）。本文のオフラインキャッシュ（つながらないときの閲覧）は未実装。
-- **一覧の取り方**：
-  - SORT の無いサーバーで日付順などにすると、全件の一覧情報を取る。大きいメールボックスでは遅い（IMAP Provider は SORT に対応している）。
-  - CONDSTORE / QRESYNC による差分同期は未使用。
-- **本文の取り方**：
-  - `FetchSection` はメモリに読んでから返す（大きな添付でメモリを使う）。
-  - `FetchSectionPartial`（`mailcore.PartialFetcher`）は `BODY.PEEK[section]<offset.size>`。多く返すサーバーにも size で切る。
-  - PREVIEW は未対応で、`Summary.Preview` は空。
-- **見張り**：
-  - IDLE で見張れるのは 1 つ目のメールボックスだけ。残りはポーリング（既定 1 分）。NOTIFY は未対応。
-  - Watch の接続はアカウントにつき 1 本。
-- **アカウントをまたぐ移動・コピー**は未対応（KindUnsupported）。
-- **キーリング**：secret-tool（libsecret）を呼ぶだけ。macOS / Windows のキーリングは未対応。
-- **OAuth2**：トークンの取得・更新は未実装（TokenSource を渡す形だけ）。
-- **ge の外で改名されたメールボックス**は、OBJECTID の無いサーバーでは別の ID になる（仕様どおり）。
-- 返信・転送の下書き作り（Composer）と Drafts への保存（DraftStore）は `mailcore/compose` にある。
+- **gemail's cache is memory only.** List data is fetched again after a restart (in mode A the IMAP Provider caches list data on disk, so it is fast; [imapprovider.md](imapprovider.md)). An offline body cache (reading while disconnected) is not implemented.
+- **Listing**:
+  - On servers without SORT, sorting by date etc. fetches the list data of every message. Slow for large mailboxes (the IMAP Provider supports SORT).
+  - Incremental sync with CONDSTORE / QRESYNC is not used.
+- **Fetching bodies**:
+  - `FetchSection` reads into memory before returning (large attachments use memory).
+  - `FetchSectionPartial` (`mailcore.PartialFetcher`) is `BODY.PEEK[section]<offset.size>`. It cuts at size even when a server returns more.
+  - PREVIEW is not supported; `Summary.Preview` is empty.
+- **Watching**:
+  - IDLE watches only the first mailbox. The rest are polled (default 1 minute). NOTIFY is not supported.
+  - One Watch connection per account.
+- **Moving / copying between accounts** is not supported (KindUnsupported).
+- **Keyring**: only calls secret-tool (libsecret). macOS / Windows keyrings are not supported.
+- **OAuth2**: obtaining and refreshing tokens is not implemented (only the TokenSource hook).
+- **Mailboxes renamed outside ge** get a different ID on servers without OBJECTID (by design).
+- Building reply / forward drafts (Composer) and saving to Drafts (DraftStore) are in `mailcore/compose`.

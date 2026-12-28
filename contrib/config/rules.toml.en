@@ -3,7 +3,7 @@
 # Location: ~/.config/gemail/rules.toml (with another mail name, ~/.config/<name>/rules.toml)
 #   install -m 600 contrib/config/rules.toml.en ~/.config/gemail/rules.toml
 #
-# The same file is used by (see docs/rules.en.md):
+# The same file is used by (see docs/rules.md):
 #   - imapprovider: mail fetched with POP3 (rules_file in imapprovider.toml; default rules.toml in the same directory)
 #   - gemail: new mail of external IMAP accounts, and ESC x mail-apply-rules (apply to existing mail)
 #

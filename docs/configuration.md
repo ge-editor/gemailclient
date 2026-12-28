@@ -1,206 +1,206 @@
-# 設定の一覧
+# Configuration reference
 
-English: [configuration.en.md](configuration.en.md)
+日本語: [configuration.ja.md](configuration.ja.md)
 
-gemailclient の設定ファイルは 2 つです（ほかに任意で振り分けの規則 `rules.toml` と迷惑メールのフィルタ `spam.toml`）。どちらも TOML で、**知らないキーがあるとエラー**になります（書き間違いに気づけるように）。
+gemailclient has two configuration files (plus the optional sorting rules, `rules.toml`, and spam filter, `spam.toml`). Both are TOML, and **unknown keys are an error** (so that typos are noticed).
 
-| ファイル | 使うもの | 既定の場所 |
+| File | Used by | Default location |
 |---|---|---|
-| `accounts.toml` | gemail（ge にメールの画面を加えたもの） | `~/.config/<名前>/accounts.toml`（`<名前>` は下の「メールの名前」。既定 `gemail`） |
-| `imapprovider.toml` | IMAP Provider（方式 A のときだけ） | `~/.config/gemail/imapprovider.toml`（`-config` で変える） |
-| `rules.toml`（任意） | 自動振り分けの規則（gemail と IMAP Provider が共用。書き方は [rules.md](rules.md)） | `accounts.toml` と同じディレクトリ（Provider は `rules_file` で変えられる） |
-| `spam.toml`（任意） | 手元の迷惑メールのフィルタ（gemail と IMAP Provider が共用。[spam.md](spam.md)） | `accounts.toml` と同じディレクトリ（Provider は `spam_file` で変えられる） |
+| `accounts.toml` | gemail (ge with the mail windows) | `~/.config/<name>/accounts.toml` (`<name>` is the "mail name" below, `gemail` by default) |
+| `imapprovider.toml` | IMAP Provider (mode A only) | `~/.config/gemail/imapprovider.toml` (change with `-config`) |
+| `rules.toml` (optional) | Automatic sorting rules (shared by gemail and the IMAP Provider; see [rules.md](rules.md)) | The directory of `accounts.toml` (the Provider can change it with `rules_file`) |
+| `spam.toml` (optional) | Local spam filter (shared by gemail and the IMAP Provider; see [spam.md](spam.md)) | The directory of `accounts.toml` (the Provider can change it with `spam_file`) |
 
-`~/` はホームディレクトリに置き換えます。パスワードを書くファイル・設定ファイルは自分だけが読めるように（0600）してください。
-権限は `ESC x mail-fix-permissions`、`imapprovider check-permissions [--fix]` で確かめられます。
+`~/` is replaced with your home directory. Keep configuration and password files readable only by you (0600).
+`ESC x mail-fix-permissions` and `imapprovider check-permissions [--fix]` check the permissions.
 
-全キーを書いたテンプレートが [contrib/config/](../contrib/config/) にあります（日本語のコメント付き `*.toml.ja`、英語のコメント付き `*.toml.en`）。
-写して使います：
+Templates with every key are in [contrib/config/](../contrib/config/) (`*.toml.en` with English comments, `*.toml.ja` with
+Japanese comments). Copy them:
 
 ```bash
 mkdir -p ~/.config/gemail
-install -m 600 contrib/config/accounts.toml.ja ~/.config/gemail/accounts.toml
-install -m 600 contrib/config/imapprovider.toml.ja ~/.config/gemail/imapprovider.toml   # 方式 A のときだけ
+install -m 600 contrib/config/accounts.toml.en ~/.config/gemail/accounts.toml
+install -m 600 contrib/config/imapprovider.toml.en ~/.config/gemail/imapprovider.toml   # mode A only
 ```
 
-テンプレートとこの文書のキーは、テストで設定の定義と比べています（食い違うとテストが失敗します）。
+The tests compare the keys of the templates and of this document with the configuration definitions (a mismatch fails the tests).
 
 ---
 
 ## 1. accounts.toml
 
-### 1.1 `[[account]]`（アカウント。いくつでも）
+### 1.1 `[[account]]` (accounts; may be repeated)
 
-| キー | 値 | 既定 | 内容 |
+| Key | Value | Default | Meaning |
 |---|---|---|---|
-| `id` | 文字列（英数字で始まり、英数字と `. _ -`） | 必須 | アカウントの短い名前。状態ディレクトリの中の名前にも使う。重複は不可 |
-| `name` | 文字列 | — | 画面に出す名前 |
-| `address` | メールアドレス | — | 既定の差出人。`[account.smtp]` があるときは必須 |
-| `from_name` | 文字列 | — | 差出人の名前 |
-| `mode` | `provider` / `external` | `external` | `provider`：同じ機械の IMAP Provider（方式 A。サーバーは loopback に限る）。`external`：外部の IMAP サーバー（方式 B） |
-| `delete` | `trash` / `mark` / `expunge` | `trash` | 削除の方式：ゴミ箱へ移す／`\Deleted` を付けるだけ／付けてすぐ消す |
-| `watch` | 文字列の配列 | `["INBOX"]` | 新着を見張るメールボックス。1 つ目は IDLE、残りはポーリング |
-| `trash` | 文字列 | `"Trash"` | ゴミ箱（SPECIAL-USE `\Trash`）が無いときに作る名前 |
-| `sent` | 文字列 | `"Sent"` | 送信済み（`\Sent`）が無いときに作る名前 |
-| `send_charset` | `utf-8` / `iso-2022-jp` | `utf-8` | 送るメールの文字コード。`iso-2022-jp` で表せない文字（𠮷・絵文字など）があれば、そのメールだけ UTF-8 で送り、送信の後に知らせる |
-| `hide_mailboxes` | `true` / `false` | `false` | `true` なら、メールボックスの窓にこのアカウントを出さない。表示だけの設定で、送信・From の候補・返信の差出人・新着の見張りなどは変わらない。いくつかのアカウントで 1 つの Maildir を共通に使うとき、1 つだけを残してほかに書く |
+| `id` | string (starts with a letter or digit; letters, digits and `. _ -`) | required | Short name of the account, also used for names in the state directory. Must be unique |
+| `name` | string | — | Name shown on screen |
+| `address` | mail address | — | Default sender. Required when `[account.smtp]` exists |
+| `from_name` | string | — | Sender's name |
+| `mode` | `provider` / `external` | `external` | `provider`: the IMAP Provider on this machine (mode A; the server must be loopback). `external`: an external IMAP server (mode B) |
+| `delete` | `trash` / `mark` / `expunge` | `trash` | How to delete: move to Trash / only set `\Deleted` / set it and expunge at once |
+| `watch` | array of strings | `["INBOX"]` | Mailboxes watched for new mail. The first by IDLE, the rest by polling |
+| `trash` | string | `"Trash"` | Name to create when there is no Trash mailbox (SPECIAL-USE `\Trash`) |
+| `sent` | string | `"Sent"` | Name to create when there is no Sent mailbox (`\Sent`) |
+| `send_charset` | `utf-8` / `iso-2022-jp` | `utf-8` | Charset of sent mail. A message with characters ISO-2022-JP cannot represent (𠮷, emoji …) is sent as UTF-8, and you are told after sending |
+| `hide_mailboxes` | `true` / `false` | `false` | `true` leaves this account out of the mailbox window. Display only: sending, From completion, the sender chosen for replies, watching for new mail and so on do not change. When several accounts share one Maildir, write it on all but one |
 
-### 1.2 `[account.imap]`（必須）と `[account.smtp]`（任意。無ければ送信しない）
+### 1.2 `[account.imap]` (required) and `[account.smtp]` (optional; without it the account does not send)
 
-| キー | 値 | 既定 | 内容 |
+| Key | Value | Default | Meaning |
 |---|---|---|---|
-| `server` | `host:port` | 必須 | サーバー |
-| `security` | `tls` / `starttls` / `none` | `mode = "provider"` の IMAP は `none`、それ以外は `tls` | `none` は loopback のサーバーにだけ使える |
-| `username` | 文字列 | — | ログイン名 |
-| `auth` | IMAP：`login` / `plain` / `xoauth2` / `oauthbearer`、SMTP：`plain` / `login` | 自動 | 認証の方式。**`xoauth2`・`oauthbearer` は設定としては受け付けるが、今の gemail はトークンを取得・更新しないので接続できない**（Gmail・Outlook.com・Microsoft 365 は未対応） |
-| `password_file` | パス | — | 1 行目がパスワードのファイル（末尾の改行は除く）。0600 にする |
-| `password_env` | 環境変数の名前 | — | その環境変数の値をパスワードにする |
-| `keyring` | `true` / `false` | `false` | OS のキーリングから取る。Linux の `secret-tool`（libsecret）のみ。属性は `service=gemailclient account=<id> protocol=imap\|smtp` |
-| `password` | 文字列 | — | 平文のパスワード。書けるが勧めない |
-| `ca_file` | パス | — | 追加で信頼する CA（自己署名のサーバー用。PEM） |
-| `disable_caps` | 文字列の配列 | — | IMAP のみ：使わない拡張（例 `["IDLE"]`。調査用） |
+| `server` | `host:port` | required | Server |
+| `security` | `tls` / `starttls` / `none` | `none` for IMAP with `mode = "provider"`, otherwise `tls` | `none` is allowed only for a loopback server |
+| `username` | string | — | Login name |
+| `auth` | IMAP: `login` / `plain` / `xoauth2` / `oauthbearer`, SMTP: `plain` / `login` | automatic | Authentication method. **`xoauth2` and `oauthbearer` are accepted, but gemail does not obtain or refresh tokens yet, so the connection fails** (Gmail, Outlook.com and Microsoft 365 are not supported) |
+| `password_file` | path | — | File whose first line is the password (trailing newline removed). Make it 0600 |
+| `password_env` | environment variable name | — | Use the value of that environment variable as the password |
+| `keyring` | `true` / `false` | `false` | Take it from the OS keyring. Linux `secret-tool` (libsecret) only. Attributes `service=gemailclient account=<id> protocol=imap\|smtp` |
+| `password` | string | — | Plain-text password. Accepted but discouraged |
+| `ca_file` | path | — | Extra trusted CA (for self-signed servers, PEM) |
+| `disable_caps` | array of strings | — | IMAP only: extensions not to use (e.g. `["IDLE"]`, for debugging) |
 
-`username` を書いたときは、`password_file`・`password_env`・`keyring`・`password` の**どれか 1 つ**が必要です。
-パスワードは使うたびに読み出し、メモリには持ち続けません。
+When `username` is set, **exactly one** of `password_file`, `password_env`, `keyring` and `password` is required.
+The password is read each time it is needed and is not kept in memory.
 
-### 1.3 `[addressbook]`（任意）
+### 1.3 `[addressbook]` (optional)
 
-| キー | 値 | 既定 | 内容 |
+| Key | Value | Default | Meaning |
 |---|---|---|---|
-| `path` | 絶対パスか `~/…` | `$XDG_DATA_HOME/<名前>/contacts`（既定 `~/.local/share/<名前>/contacts`） | ディレクトリ（1 連絡先 1 ファイルの vCard）か `.vcf` ファイル |
-| `ask_on_send` | `true` / `false` | `true` | 送信の後、アドレス帳に無い宛先を登録するか聞く |
+| `path` | absolute path or `~/…` | `$XDG_DATA_HOME/<name>/contacts` (default `~/.local/share/<name>/contacts`) | A directory (one vCard file per contact) or a `.vcf` file |
+| `ask_on_send` | `true` / `false` | `true` | After sending, ask whether to add recipients that are not in the address book |
 
-### 1.4 `[ui]`（任意）
+### 1.4 `[ui]` (optional)
 
-| キー | 値 | 既定 | 内容 |
+| Key | Value | Default | Meaning |
 |---|---|---|---|
-| `language` | `ja` / `en`（`ja_JP.UTF-8` のような書き方も可） | `LC_ALL`・`LC_MESSAGES`・`LANG` から決める | 画面の言語 |
-| `key_hints` | `true` / `false` | `true` | 各窓の下端にキー案内行を出す（`ESC x mail-key-hints` でも切り替えられる） |
-| `special_names` | `true` / `false` | `true` | INBOX・Drafts などを画面の言語の名前（受信箱・下書き）で出す。`false` ならサーバーの名前のまま |
-| `body_limit` | 大きさ（`1MiB`・`512KiB`・バイト数） | `1MiB` | 本文の窓で一度に出す本文の上限。超えた分は省き、`C-c C-l` で全部読み込む |
-| `html_limit` | 大きさ | `2MiB` | HTML の本文の上限 |
-| `raw_limit` | 大きさ | `1MiB` | 原文表示の上限 |
+| `language` | `ja` / `en` (forms like `ja_JP.UTF-8` are accepted) | decided from `LC_ALL`, `LC_MESSAGES`, `LANG` | UI language |
+| `key_hints` | `true` / `false` | `true` | Show the key hint row at the bottom of each window (also toggled by `ESC x mail-key-hints`) |
+| `special_names` | `true` / `false` | `true` | Show INBOX, Drafts etc. with names in the UI language. `false` keeps the server's names |
+| `body_limit` | size (`1MiB`, `512KiB`, bytes) | `1MiB` | Most of a message body shown at once in the message window. The rest is left out; `C-c C-l` loads all |
+| `html_limit` | size | `2MiB` | Limit for an HTML body |
+| `raw_limit` | size | `1MiB` | Limit for the raw view |
 
-### 1.5 `[compose]` と `[account.compose]`（任意。送るメールに自動で入れるもの）
+### 1.5 `[compose]` and `[account.compose]` (optional; added to mail you write)
 
-`[compose]` が全アカウントの既定です。`[account.compose]`（その `[[account]]` の中）に書いたキーは、そのアカウントでだけ既定に勝ちます
-（`cc = []`・`bcc = []`・`priority = "none"`・`read_receipt = false`・`signature = ""` で、入れないようにできます）。何も書かなければ何も入れません。
+`[compose]` is the default for all accounts. Keys written in `[account.compose]` (inside that `[[account]]`) win over it for that
+account only (`cc = []`, `bcc = []`, `priority = "none"`, `read_receipt = false`, `signature = ""` turn them off). With nothing written, nothing is added.
 
-| キー | 値 | 既定 | 内容 |
+| Key | Value | Default | Meaning |
 |---|---|---|---|
-| `cc` | 文字列の配列（`アドレス` か `名前 <アドレス>`） | — | いつも Cc に入れるアドレス |
-| `bcc` | 文字列の配列 | — | いつも Bcc に入れるアドレス |
-| `priority` | `high` / `normal` / `low` / `none` | `none` | 重要度。`none` 以外なら `Importance`・`Priority`・`X-Priority` ヘッダを付ける |
-| `read_receipt` | `true` / `false` | `false` | 開封通知（MDN）を差出人のアドレスに求める（`Disposition-Notification-To` ヘッダ）。返すかどうかは相手とそのメーラーしだい |
-| `signature` | 署名の `name` | — | 初めから入れる署名 |
+| `cc` | array of strings (`address` or `Name <address>`) | — | Addresses always put in Cc |
+| `bcc` | array of strings | — | Addresses always put in Bcc |
+| `priority` | `high` / `normal` / `low` / `none` | `none` | Importance. Unless `none`, the `Importance`, `Priority` and `X-Priority` headers are written |
+| `read_receipt` | `true` / `false` | `false` | Request a read receipt (MDN) to the sender's address (`Disposition-Notification-To` header). Whether one is returned is up to the recipient and their mail program |
+| `signature` | the `name` of a signature | — | Signature inserted from the start |
 
-新しいメール・返信・全員に返信・転送を作るときに作成画面に入り、1 通ごとに直したり消したりできます。動きの詳しいことは [leaf.md](leaf.md) の「自動で入れるものと署名」。
+They are put into the compose window for new messages, replies, replies to all and forwards, and you can change or delete them for each message. Details are in "Automatic values and signatures" of [leaf.md](leaf.md).
 
-### 1.6 `[[signature]]`（任意。署名。いくつでも）
+### 1.6 `[[signature]]` (optional; may be repeated)
 
-作成の窓の `C-c C-w` で選ぶと、カーソルの所に入ります。
+Chosen with `C-c C-w` in the compose window; it goes in at the cursor.
 
-| キー | 値 | 既定 | 内容 |
+| Key | Value | Default | Meaning |
 |---|---|---|---|
-| `name` | 文字列 | 必須 | 選ぶときの名前。重複は不可 |
-| `text` | 文字列（`"""` で複数行） | — | 署名の本文。`file` とどちらか 1 つ |
-| `file` | 絶対パスか `~/…` | — | 署名のファイル（UTF-8、64 KiB まで）。使うたびに読む |
+| `name` | string | required | Name shown when choosing. Must be unique |
+| `text` | string (`"""` for several lines) | — | The signature. Exactly one of this and `file` |
+| `file` | absolute path or `~/…` | — | Signature file (UTF-8, up to 64 KiB). Read each time it is used |
 
 ```toml
 [compose]
 bcc = ["me@example.jp"]
-signature = "仕事"
+signature = "Work"
 
 [[signature]]
-name = "仕事"
+name = "Work"
 text = """
-山田 太郎
-株式会社 見本 営業部
+Taro Yamada
+Example Inc.
 """
 ```
 
-設定を変えたら `ESC x mail-reload-config` で読み直せます（変わったアカウントだけを作り直し、誤りがあれば今のまま）。
+After changing the file, `ESC x mail-reload-config` reloads it (only changed accounts are rebuilt; on error the current settings stay).
 
 ---
 
 ## 2. imapprovider.toml
 
-### 2.1 一番上
+### 2.1 Top level
 
-| キー | 値 | 既定 | 内容 |
+| Key | Value | Default | Meaning |
 |---|---|---|---|
-| `listen` | `host:port` | `127.0.0.1:1143` | 待ち受けるアドレス。TLS が無いときは loopback に限る |
-| `sync_interval` | 時間（`10s`・`1m`） | `10s` | 外から Maildir の `new/` に入ったメールを探す間隔 |
-| `debug` | `true` / `false` | `false` | IMAP の送受信をログに出す。**パスワードも出る**ので普段は使わない |
-| `cache_dir` | パスか `"off"` | `$XDG_STATE_HOME/imapprovider/cache`（既定 `~/.local/state/imapprovider/cache`） | 一覧の情報（エンベロープ・BODYSTRUCTURE・大きさ）のキャッシュ。`<cache_dir>/<利用者>/<メールボックス>.cache`。`"off"` でディスクには置かない |
-| `cache_entries` | 整数 | `20000` | メモリに置くキャッシュの件数。負ならメモリには置かない |
-| `rules_file` | パスか `"off"` | この設定ファイルと同じディレクトリの `rules.toml` | POP3 で取り込んだメールに当てる振り分けの規則（gemail と同じファイル。書き方は [rules.md](rules.md)）。無ければ規則なし。取得のたびに変わったか見て読み直し、壊れていれば前の規則のまま使う |
-| `spam_file` | パスか `"off"` | この設定ファイルと同じディレクトリの `spam.toml` | POP3 で取り込んだメールに使う迷惑メールのフィルタの設定（gemail と同じファイル。[spam.md](spam.md)）。無ければ使わない |
+| `listen` | `host:port` | `127.0.0.1:1143` | Address to listen on. Without TLS, loopback only |
+| `sync_interval` | duration (`10s`, `1m`) | `10s` | How often to look for mail delivered to the Maildir's `new/` by other programs |
+| `debug` | `true` / `false` | `false` | Log the IMAP conversation. **Passwords are logged too**; do not use it normally |
+| `cache_dir` | path or `"off"` | `$XDG_STATE_HOME/imapprovider/cache` (default `~/.local/state/imapprovider/cache`) | Cache of the message list data (envelope, BODYSTRUCTURE, size): `<cache_dir>/<user>/<mailbox>.cache`. `"off"` keeps nothing on disk |
+| `cache_entries` | integer | `20000` | Number of entries cached in memory. Negative = no memory cache |
+| `rules_file` | path or `"off"` | `rules.toml` in the directory of this configuration file | Sorting rules applied to mail fetched with POP3 (the same file as gemail; see [rules.md](rules.md)). None if missing. Checked for changes at every fetch; if broken, the previous rules stay in use |
+| `spam_file` | path or `"off"` | `spam.toml` in the directory of this configuration file | Spam filter settings for mail fetched with POP3 (the same file as gemail; see [spam.md](spam.md)). Not used if missing |
 
-### 2.2 `[tls]`（任意。無ければ TLS なし）
+### 2.2 `[tls]` (optional; without it there is no TLS)
 
-| キー | 値 | 内容 |
+| Key | Value | Meaning |
 |---|---|---|
-| `cert` | パス | 証明書（PEM） |
-| `key` | パス | 秘密鍵（PEM）。0600 にする |
-| `implicit` | `true` / `false` | `true`：接続直後から TLS（IMAPS）、`false`：STARTTLS |
+| `cert` | path | Certificate (PEM) |
+| `key` | path | Private key (PEM). Make it 0600 |
+| `implicit` | `true` / `false` | `true`: TLS from the start (IMAPS), `false`: STARTTLS |
 
-### 2.3 `[[users]]`（利用者。いくつでも）
+### 2.3 `[[users]]` (users; may be repeated)
 
-| キー | 値 | 内容 |
+| Key | Value | Meaning |
 |---|---|---|
-| `name` | 文字列 | ログイン名（accounts.toml の `[account.imap] username`） |
-| `password_hash` | bcrypt のハッシュ | `imapprovider hash-password` で作る（標準入力の 1 行目をハッシュにする） |
-| `maildir` | 絶対パスか `~/…` | その利用者の Maildir（Maildir++。Dovecot と同じ形） |
+| `name` | string | Login name (`username` in `[account.imap]` of accounts.toml) |
+| `password_hash` | bcrypt hash | Made with `imapprovider hash-password` (hashes the first line of standard input) |
+| `maildir` | absolute path or `~/…` | The user's Maildir (Maildir++, same layout as Dovecot) |
 
-### 2.4 `[[pop3]]`（任意。POP3 で取得して Maildir の INBOX（振り分けの規則に合えばその行き先）に入れる）
+### 2.4 `[[pop3]]` (optional; fetch with POP3 into the Maildir's INBOX, or where the sorting rules say)
 
-| キー | 値 | 既定 | 内容 |
+| Key | Value | Default | Meaning |
 |---|---|---|---|
-| `user` | 文字列 | 必須 | 入れる先の `[[users]]` の `name` |
-| `name` | 文字列（英数字と `- _ .`） | 必須 | 対応表のファイル名（`<Maildir>/gemail-pop3/<name>.json`） |
-| `interval` | 時間 | `5m` | 取得の間隔（0 は不可）。`kill -USR1 <pid>` ですぐ取得する |
-| `server` | `host:port` | 必須 | POP3 サーバー |
-| `security` | `tls` / `starttls` / `none` | `tls` | `none` は loopback のみ |
-| `username` | 文字列 | 必須 | ログイン名 |
-| `password_file` / `password_env` / `password` | | | パスワード（どれか 1 つ。`password` は勧めない） |
-| `apop` | `true` / `false` | `false` | APOP で認証する |
-| `ca_file` | パス | — | 追加で信頼する CA |
-| `delete` | `never` / `immediately` / `after_days` | `never` | サーバーのメールを消すか |
-| `delete_after_days` | 整数 | — | `delete = "after_days"` のときの日数 |
-| `rules_account` | 文字列 | `name` | 振り分けの規則の `account` と比べる名前。gemail のアカウントの `id` にそろえると規則を共用できる |
+| `user` | string | required | `name` of the `[[users]]` entry to deliver to |
+| `name` | string (letters, digits, `- _ .`) | required | File name of the UIDL map (`<Maildir>/gemail-pop3/<name>.json`) |
+| `interval` | duration | `5m` | Fetch interval (not 0). `kill -USR1 <pid>` fetches now |
+| `server` | `host:port` | required | POP3 server |
+| `security` | `tls` / `starttls` / `none` | `tls` | `none` for loopback only |
+| `username` | string | required | Login name |
+| `password_file` / `password_env` / `password` | | | Password (exactly one; `password` is discouraged) |
+| `apop` | `true` / `false` | `false` | Authenticate with APOP |
+| `ca_file` | path | — | Extra trusted CA |
+| `delete` | `never` / `immediately` / `after_days` | `never` | Whether to delete mail on the server |
+| `delete_after_days` | integer | — | Days, when `delete = "after_days"` |
+| `rules_account` | string | `name` | Name compared with `account` in the sorting rules. Use the gemail account `id` to share the rules |
 
 ---
 
-## 3. 環境変数
+## 3. Environment variables
 
-| 変数 | 使うもの | 内容 |
+| Variable | Used by | Meaning |
 |---|---|---|
-| `GEMAIL_NAME` | gemail | メールの名前（既定は最後に使った名前、それも無ければ `gemail`）。設定・状態・アドレス帳・画面の場所を決める |
-| `GEMAIL_CONFIG` | gemail | accounts.toml の場所 |
-| `GEMAIL_STATE_DIR` | gemail | 状態ディレクトリ |
-| `GEMAIL_NO_RESTORE` | gemail | `1` なら、引数なしで起動しても前回のメールの画面を戻さない |
-| `XDG_CONFIG_HOME`・`XDG_STATE_HOME`・`XDG_DATA_HOME` | gemail・imapprovider | 既定の場所の元 |
-| `LC_ALL`・`LC_MESSAGES`・`LANG` | gemail | 画面の言語（`[ui] language` が無いとき） |
-| `password_env` で指定した変数 | gemail・imapprovider | パスワード |
+| `GEMAIL_NAME` | gemail | Mail name (default: the last one used, else `gemail`). Decides where settings, state, address book and screen are |
+| `GEMAIL_CONFIG` | gemail | Location of accounts.toml |
+| `GEMAIL_STATE_DIR` | gemail | State directory |
+| `GEMAIL_NO_RESTORE` | gemail | `1`: do not restore the previous mail screen when started without arguments |
+| `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME` | gemail, imapprovider | Base of the default locations |
+| `LC_ALL`, `LC_MESSAGES`, `LANG` | gemail | UI language (when `[ui] language` is not set) |
+| the variable named by `password_env` | gemail, imapprovider | Password |
 
-## 4. メールの名前と場所
+## 4. Mail name and locations
 
-メールの名前 N（既定 `gemail`、小文字のみ。`ge` と `default` は使えない）で、次の場所が決まります。
-`ESC x mail N` か `ESC x mail-switch` で切り替えられ、最後に使った名前を次に起動したときに開きます。
+The mail name N (default `gemail`, lower case only; `ge` and `default` are not allowed) decides these locations.
+Switch with `ESC x mail N` or `ESC x mail-switch`; the last name used is opened at the next start.
 
-| もの | 場所 |
+| What | Location |
 |---|---|
-| 設定 | `~/.config/N/accounts.toml` |
-| 状態（下書き・送信ジョブ・ログ・迷惑メールの学習データなど） | `~/.local/state/N/` |
-| アドレス帳 | `~/.local/share/N/contacts/` |
-| 画面の並び | `~/.local/state/N/N.ge-workspace` |
+| Settings | `~/.config/N/accounts.toml` |
+| State (drafts, send jobs, log, learned spam data …) | `~/.local/state/N/` |
+| Address book | `~/.local/share/N/contacts/` |
+| Screen layout | `~/.local/state/N/N.ge-workspace` |
 
-## 5. コマンドラインの引数
+## 5. Command line
 
-| コマンド | 内容 |
+| Command | Meaning |
 |---|---|
-| `imapprovider [-config パス]` | Provider を起動する |
-| `imapprovider hash-password` | 標準入力の 1 行目を bcrypt にして表示する |
-| `imapprovider check-permissions [-config パス] [--fix]` | 設定・鍵・パスワード・Maildir・POP3 の対応表の権限を確かめる（`--fix` でグループ・ほかの利用者の権限を外す） |
-| `gemail [ge の引数]` | ge と同じ。メールの画面は `ESC x mail` で開く |
+| `imapprovider [-config path]` | Start the Provider |
+| `imapprovider hash-password` | Print the bcrypt hash of the first line of standard input |
+| `imapprovider check-permissions [-config path] [--fix]` | Check permissions of the configuration, key, password files, Maildir root and POP3 maps (`--fix` removes group / other access) |
+| `gemail [ge arguments]` | Same as ge. Open the mail screen with `ESC x mail` |

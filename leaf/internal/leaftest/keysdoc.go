@@ -17,7 +17,7 @@ import (
 const UpdateDocsEnv = "GEMAIL_UPDATE_DOCS"
 
 // CheckKeysDoc は、窓 id の全キーの一覧（? で出るものと同じ）とその窓の ESC x のコマンドが、
-// docs/keys.md（日本語）と docs/keys.en.md（英語）の <!-- keys:id --> と <!-- /keys:id --> の間と
+// docs/keys.md（英語）と docs/keys.ja.md（日本語）の <!-- keys:id --> と <!-- /keys:id --> の間と
 // 同じかを確かめる。GEMAIL_UPDATE_DOCS=1 なら書き直す。テストはリポジトリの leaf/<パッケージ> で動く前提。
 func CheckKeysDoc(t *testing.T, id, titleKey string, defs []ui.KeyDef, cmds []excommand.ExCommand) {
 	t.Helper()
@@ -60,7 +60,7 @@ func checkDoc(t *testing.T, id string, render func(i18n.Lang) string) {
 	for _, lang := range []i18n.Lang{i18n.Japanese, i18n.English} {
 		i18n.SetLang(lang)
 		name := "keys.md"
-		if lang != i18n.Japanese {
+		if lang != i18n.English {
 			name = "keys." + string(lang) + ".md"
 		}
 		path := filepath.Join("..", "..", "docs", name)

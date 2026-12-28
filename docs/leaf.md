@@ -1,61 +1,62 @@
-# ge のメール Leaf
+# Mail Leafs for ge
 
-English: [leaf.en.md](leaf.en.md)
+日本語: [leaf.ja.md](leaf.ja.md)
 
-開発者向けの文書（窓の作りと動き）。使い方は [getting-started.md](getting-started.md)、キーの一覧は [keys.md](keys.md)。
+A document for developers (structure and behavior of the windows). For usage see [getting-started.md](getting-started.md); for the key list, [keys.md](keys.md).
 
-leaf/ モジュール（`github.com/ge-editor/gemailclient/leaf`）は ge にメールの画面を加える。
-ge に依存してよいのはこのモジュールだけ。ge（ge・gecore など）には何も足していない。
+The leaf/ module (`github.com/ge-editor/gemailclient/leaf`) adds the mail screen to ge.
+It is the only module allowed to depend on ge. Nothing is added to ge (ge, gecore …).
 
-## 構成
+## Structure
 
-| パッケージ | 役割 |
+| Package | Role |
 |---|---|
-| `leaf/maildirleaf` | アカウントとメールボックスの階層、未読数。作成・削除・改名・購読 |
-| `leaf/maillistleaf` | メール一覧（既読・フラグ・差出人・件名・日時・添付・サイズ）、ソート、ページング、検索 |
-| `leaf/mailpreviewleaf` | ヘッダ・本文・添付一覧を editorleaf の読み取り専用のバッファで表示、添付の保存。text/html はテキストにして表示 |
-| `leaf/mailcomposeleaf` | 下書きを RFC 822 風のテキスト（ヘッダ＋本文）にして editorleaf で編集、下書き保存、送信とジョブの状態 |
-| `leaf/contactsleaf` | アドレス帳の窓（一覧・絞り込み・編集・タグ） |
-| `leaf/gemail` | 5 つの LeafType の登録、ESC-x `mail` / `mail-new` / `mail-send` など、設定から Core を作る Loader、メールの名前、設定の読み直し、権限の確認 |
-| `leaf/mailenv` | Core・Composer・DraftStore・Sender を 1 度だけ作り、Leaf に渡す |
-| `leaf/internal/ui` | UI キュー（別ゴルーチンの結果を描画の前に戻す）、描画、プロンプト、Leaf の共通部分 |
-| `leaf/mailmode` | 言語モード Mail：.eml のヘッダ・アドレス・件名・引用・署名の色分け（lang.Modes と syntax に登録） |
-| `leaf/internal/mailedit` | 本文・作成の窓の共通部分：editorleaf を包んだ窓（ge のキー＋メール用のキー、状態ディレクトリのファイル） |
-| `leaf/internal/addrhist` | 送受信の履歴（宛先の補完に使う） |
-| `leaf/internal/contactui` | アドレス帳の登録・タグの入力の共通部分 |
-| `leaf/internal/fakecore`, `leaftest` | テスト用の偽 Core と模擬画面、docs/keys.md の照合 |
+| `leaf/maildirleaf` | hierarchy of accounts and mailboxes, unread counts; create, delete, rename, subscribe |
+| `leaf/maillistleaf` | message list (read, flag, sender, subject, date, attachment, size), sorting, paging, search |
+| `leaf/mailpreviewleaf` | shows headers, body and attachment list in a read-only editorleaf buffer; saves attachments. text/html is shown as text |
+| `leaf/mailcomposeleaf` | edits a draft as RFC 822-like text (headers + body) in editorleaf; saving drafts, sending and job state |
+| `leaf/contactsleaf` | the address book window (list, filter, edit, tags) |
+| `leaf/gemail` | registers the 5 LeafTypes, ESC-x `mail` / `mail-new` / `mail-send` etc., the Loader that builds Core from the configuration, mail names, reloading the configuration, permission checks |
+| `leaf/mailenv` | creates Core, Composer, DraftStore and Sender once and hands them to the Leafs |
+| `leaf/internal/ui` | UI queue (brings results of other goroutines back before drawing), drawing, prompts, common Leaf parts |
+| `leaf/mailmode` | language mode Mail: coloring of .eml headers, addresses, subject, quotes and signature (registered in lang.Modes and syntax) |
+| `leaf/internal/mailedit` | common part of the message and compose windows: a window wrapping editorleaf (ge keys + mail keys, files in the state directory) |
+| `leaf/internal/addrhist` | history of sent and received addresses (used for address completion) |
+| `leaf/internal/contactui` | common parts for adding contacts and entering tags |
+| `leaf/internal/fakecore`, `leaftest` | fake Core and mock screen for tests, checking docs/keys.md |
 
-mailcore 側には `mailcore/compose`（Composer と DraftStore の実装：返信・全員に返信・転送の下書き、
-Drafts への保存と読み出し）と `mailcore/htmltext`（HTML のテキスト化）を足した。
+On the mailcore side, `mailcore/compose` (implementation of Composer and DraftStore: reply, reply-all and forward drafts, saving
+to and reading from Drafts) and `mailcore/htmltext` (HTML to text) were added.
 
-### 決まりごと
+### Rules
 
-- Leaf は `mailcore.Core` だけを使い、IMAP や Provider など接続の方式を知らない。
-- Leaf の間は `tree.DispatchLeafRequest` で識別子（`MailboxID`・`MessageID`）だけを渡す
-  （`maillistleaf.ShowMailboxRequest`、`mailpreviewleaf.ShowMessageRequest`、
-  `mailcomposeleaf.ComposeRequest` など）。callback は呼ばれないので、受け手がエラーを表示する。
-- ネットワーク待ちは別ゴルーチンで行う。結果は UI キューに入れ、`screen.Post` で起こした描画の
-  最初に適用する（ge はキー処理と描画を同じロックで行うので、そこで Leaf の状態を変えてよい）。
-- 変更通知（`Core.Subscribe`）も同じ UI キューで受ける。`KindStale` や `EventResync` では取り直す。
-- Leaf の状態は `tree.WorkspaceLeafData`（JSON）に識別子だけを保存する
-  （例：`{"mailbox":"demo:x…","selected":"demo:x…#1797555095.3","sort":…}`）。
-  ge は作業領域を戻すとき選ばれていない Leaf の Resume を呼ばないので、最初の描画で読み込みを始める。
-- 戻した識別子のアカウントが今の設定に無い（accounts.toml で `id` を変えた・消した。Core のエラーは
-  `mailcore.ErrNoAccount`）ときは、エラーにせず何も選んでいない状態に戻す。一覧は「メールボックスを選んでください」、
-  本文は「メールを選んでください」を出し、次に作業領域を保存すると、この 2 つの窓の古い識別子は消える（メールボックスの窓の分は、次に選んだときに替わる）。
+- Leafs use only `mailcore.Core` and know nothing about the connection (IMAP, Provider …).
+- Between Leafs, only identifiers (`MailboxID`, `MessageID`) are passed with `tree.DispatchLeafRequest`
+  (`maillistleaf.ShowMailboxRequest`, `mailpreviewleaf.ShowMessageRequest`, `mailcomposeleaf.ComposeRequest` …).
+  The callback is never called, so the receiver shows errors.
+- Network waits happen in separate goroutines. Results go into the UI queue and are applied at the start of the drawing woken by
+  `screen.Post` (ge handles keys and drawing under the same lock, so Leaf state can be changed there).
+- Change notifications (`Core.Subscribe`) arrive through the same UI queue. On `KindStale` or `EventResync` data is fetched again.
+- Leaf state is saved as `tree.WorkspaceLeafData` (JSON) containing only identifiers
+  (e.g. `{"mailbox":"demo:x…","selected":"demo:x…#1797555095.3","sort":…}`).
+  When ge restores a workspace it does not call Resume on unselected Leafs, so loading starts at the first draw.
+- If the account of a restored identifier is not in the current configuration (its `id` was changed or removed in accounts.toml;
+  Core returns `mailcore.ErrNoAccount`), the window goes back to having nothing selected instead of showing an error. The list shows
+  "Select a mailbox", the message window shows "Select a message", and the next workspace save drops the old
+  identifiers of these two windows (the mailbox window's is replaced at the next selection).
 
-## ge への組み込み
+## Building into ge
 
-ge の LeafType は `tree.LeafTypes.Register` で登録する（ge の `init.go` が editorleaf と explorerleaf を
-登録している）。ge のソースを変えずに組み込むため、**`go build -overlay`** で ge の main パッケージに
-1 ファイルを足してビルドする。
+ge's LeafTypes are registered with `tree.LeafTypes.Register` (ge's `init.go` registers editorleaf and explorerleaf).
+To build them in without changing the ge source, **`go build -overlay`** adds one file to ge's main package.
 
 ```bash
-scripts/gen-gowork.sh ../ge  # go.work（ge のソースを含む）
-cmd/gemail/build.sh          # bin/gemail ができる（GE_TAGS="cts hunspell" で ge のビルドタグも足せる）
+scripts/gen-gowork.sh ../ge  # go.work (including the ge source)
+cmd/gemail/build.sh          # makes bin/gemail (GE_TAGS="cts hunspell" adds ge's build tags)
 ```
 
-足すファイルは [cmd/gemail/zz_gemail.go.in](../cmd/gemail/zz_gemail.go.in) だけ（ge には zz_gemail.go として見せる。拡張子を .go にしないのは、gemailclient のルートモジュールの go mod tidy が leaf を探しに行かないようにするため）：
+The only file added is [cmd/gemail/zz_gemail.go.in](../cmd/gemail/zz_gemail.go.in) (shown to ge as zz_gemail.go. It does not
+have the .go extension so that `go mod tidy` of gemailclient's root module does not go looking for leaf):
 
 ```go
 package main
@@ -74,822 +75,825 @@ func init() {
 }
 ```
 
-`RestoreMailWhenNoArgs` は引数なしの起動で前回のメールの画面を戻し（「操作」）、`WrapLanguageService` は宛先の補完
-（「アドレス帳」）のために ge の LSP を包む。
+`RestoreMailWhenNoArgs` brings back the previous mail screen when started without arguments ("Operation"), and
+`WrapLanguageService` wraps ge's LSP for address completion ("Address book").
 
-`KeysetEditorleaf` は ge の main パッケージにある editorleaf のキー割り当て。本文・作成の窓は editorleaf を
-包んだものなので、overlay のファイル（main パッケージ）からこれを渡して、ge と同じキーで使えるようにする。
+`KeysetEditorleaf` is the editorleaf key binding in ge's main package. The message and compose windows wrap editorleaf, so the
+overlay file (main package) passes it to make them use the same keys as ge.
 
-名前を `zz_` で始めるのは、Go が同じパッケージの init をファイル名の順に実行するため（ge の `init.go` が
-`tree.LeafTypes` を作った後に登録する）。overlay はビルドのときだけ有効で、ディスク上の ge のソースには書かない。
+The name starts with `zz_` because Go runs the init functions of one package in file name order (it registers after ge's
+`init.go` has created `tree.LeafTypes`). The overlay is only in effect during the build; nothing is written to the ge source on disk.
 
-ge 本体に入れる場合は、上のファイルを ge に置く（または `register_gemail.go` に `//go:build gemail` を付けて
-置く）だけでよい。ge の他のファイルや gecore には何も要らない（この変更はしていない）。
+To put it into ge itself, placing the file above in ge (or as `register_gemail.go` with `//go:build gemail`) is enough. Nothing
+else in ge or gecore is needed (this change has not been made).
 
-### 設定と状態
+### Settings and state
 
-- 場所はメールの名前 N（`GEMAIL_NAME`、既定 gemail、`leaf/gemail/name.go`）で決まる。実行ファイル名には依らない。
-- アカウント設定：`$GEMAIL_CONFIG`、なければ `<UserConfigDir>/N/accounts.toml`（書き方は
-  [configuration.md](configuration.md)）。
-- 状態：`$GEMAIL_STATE_DIR`、なければ `<状態の置き場所>/N`（Linux では `~/.local/state/N`。メールボックスの対応表、送信ジョブ、作成中の下書き・添付、`gemail.log`、
-  メールの画面の `<名前>.ge-workspace`）。ログは画面を壊さないようにファイルにだけ書く。
-- Core は最初にメールの画面を開いたときに作る（ge の起動を遅くしない）。設定の誤りはその画面に表示する。
+- Locations depend on the mail name N (`GEMAIL_NAME`, default gemail, `leaf/gemail/name.go`), not on the executable name.
+- Account settings: `$GEMAIL_CONFIG`, otherwise `<UserConfigDir>/N/accounts.toml` (how to write it:
+  [configuration.md](configuration.md)).
+- State: `$GEMAIL_STATE_DIR`, otherwise `<state location>/N` (`~/.local/state/N` on Linux: mailbox maps, send jobs, drafts and
+  attachments being written, `gemail.log`, the mail screen's `<name>.ge-workspace`). Logs go only to the file so as not to break the screen.
+- Core is created when the mail screen is opened for the first time (ge's startup is not slowed down). Configuration errors are shown on that screen.
 
-#### 設定の読み直し（ESC x mail-reload-config）
+#### Reloading the configuration (ESC x mail-reload-config)
 
-accounts.toml は最初にメールの画面を開いたときに読む。その後に書き換えたことは、3 秒ごとに更新時刻と大きさを
-見て（変わっていれば中身のハッシュで比べて）気づき、メールボックスの窓の一覧の上（狭い窓では 2 行）と
-エコー行に「設定が変わりました（ESC x mail-reload-config で読み直し）」と出す。キー案内行の先頭にも
-`ESC x mail-reload-config 設定を読み直す` を出す。元の中身に戻したら案内は消える。
+accounts.toml is read when the mail screen is opened for the first time. Later edits are noticed by checking the modification
+time and size every 3 seconds (comparing a hash of the content if they changed), and "Settings changed (ESC x mail-reload-config
+reloads)" is shown above the list in the mailbox window (2 lines in a narrow window) and on the echo line. The key hint row also
+starts with `ESC x mail-reload-config`. Restoring the original content removes the notice.
 
-自動では読み直さない（書きかけの保存を読んだり、送信中に作り直したりしないため）。`ESC x mail-reload-config` で
-読み直すと、変わったところだけを作り直す：
+It is not reloaded automatically (so as not to read a half-saved file or rebuild in the middle of sending). `ESC x
+mail-reload-config` reloads and rebuilds only what changed:
 
-| 変わったもの | 作り直すもの |
+| What changed | What is rebuilt |
 |---|---|
-| 何も変わっていない | 何もしない（「設定に変わったところはありません」） |
-| あるアカウントの `[account.smtp]` だけ | そのアカウントの送信（Sender）だけ。IMAP の接続はそのまま |
-| アカウントの増減・並び、`[account.imap]`・address・from_name・name・delete・watch・trash・sent | Core を含めて全部（Core はアカウントをまとめて持つので、すべてのアカウントがつなぎ直す） |
-| `[ui]`・`[addressbook]`・`[compose]`・`[account.compose]`・`[[signature]]`・アカウントの hide_mailboxes | 作り直さずに反映（作成中のメールには入れ直さない） |
+| nothing | nothing ("No changes in the settings") |
+| only `[account.smtp]` of an account | only that account's sending (Sender). The IMAP connection stays |
+| accounts added / removed / reordered, `[account.imap]`, address, from_name, name, delete, watch, trash, sent | everything including Core (Core holds all accounts together, so every account reconnects) |
+| `[ui]`, `[addressbook]`, `[compose]`, `[account.compose]`, `[[signature]]`, an account's hide_mailboxes | applied without rebuilding (drafts being written are not changed) |
 
-- 作り直す前に、送信中のメールが送り終わるのを待つ（送っていない送信待ちは、状態ディレクトリに残って
-  作り直した Sender が送る）。作り直している間にメールの操作をすると、終わるまで待つ。
-- 設定に誤りがあれば（知らないキー、`security = "none"` で loopback でないサーバーなど）、今の設定のまま
-  使い続けてエラーをエコー行に出す。
-- 作成中の下書き・表示中のメールの窓はそのまま。Core を作り直したら、一覧と本文の窓は変更通知を購読し直し、
-  一覧は読み直す（検索結果を出していたら元のメールボックスに戻る）。送信待ちを見ている作成の窓は、
-  作り直した Sender で見張り直す。
-- パスワードのファイル・環境変数・キーリングの中身は送るたびに読むので、変えても読み直しは要らない。
-- xoauth2・oauthbearer のアカウントは読み直せない（gemail を起動し直す）。
+- Before rebuilding it waits for messages being sent to finish (queued, unsent messages stay in the state directory and the
+  rebuilt Sender sends them). Mail operations during the rebuild wait until it is done.
+- If the configuration has an error (unknown key, `security = "none"` with a non-loopback server …), the current configuration
+  stays in use and the error is shown on the echo line.
+- Drafts being written and windows showing messages stay. When Core is rebuilt, the list and message windows subscribe to
+  notifications again and the list is reloaded (if search results were shown, it goes back to the mailbox). A compose window
+  watching a queued send watches it again with the rebuilt Sender.
+- The contents of password files, environment variables and the keyring are read for every send, so changing them needs no reload.
+- xoauth2 / oauthbearer accounts cannot be reloaded (restart gemail).
 
-#### 見本のままの設定への注意
+#### Warning about settings left as samples
 
-address、imap・smtp の server、username が例示用のドメイン（example.com・.net・.org・example.jp・
-example.co.jp など、`.example`・`.test`・`.invalid`・`.localhost`）なら、読み込みのときに注意する
-（エラーにはしない）。メールボックスの窓のアカウントの行の右に「注意 N 件」、そのアカウントを選ぶと
-モード行に「〇〇の注意：address が見本のまま（me@example.jp）」、`gemail.log` に `home: 注意: …`。
-loopback のサーバー（Provider や模擬サーバー）は server の注意から外す。送信の確認でも、差出人が
-例示用のドメインなら【注意】に出す。
+If address, the imap / smtp server or username uses an example domain (example.com, .net, .org, example.jp, example.co.jp …,
+`.example`, `.test`, `.invalid`, `.localhost`), a warning is given when loading (not an error): "N warnings" to the right of the
+account's row in the mailbox window, on selecting the account a mode-line message such as "warning for Home: address is still a
+sample (me@example.jp)", and `home: warning: …` in `gemail.log`. Loopback servers (the Provider, mock servers) are excluded from
+the server warning. The send confirmation also lists a sender with an example domain under the warnings.
 
-#### 権限が緩いファイルへの注意（ESC x mail-fix-permissions）
+#### Warning about loose file permissions (ESC x mail-fix-permissions)
 
-読み込みのとき（起動と読み直し）に、次のファイル・ディレクトリにグループ・ほかの利用者の権限
-（mode & 077）が無いかを確かめる。あればメールボックスの窓の上とエコー行に「権限が緩いファイル N 件
-（ESC x mail-fix-permissions）」、`gemail.log` に 1 件ずつ `注意: 権限が緩い 0644 …` を出す。
+On loading (startup and reload) it checks that the following files and directories have no group / other permissions (mode &
+077). If some do, it shows "N files with loose permissions (ESC x mail-fix-permissions)" at the top of the mailbox window and on
+the echo line, and writes one line per file to `gemail.log` (`warning: loose permissions 0644 …`).
 
-- 設定のディレクトリ（`~/.config/gemail/`）とその下すべて：accounts.toml、imapprovider.toml、パスワードの
-  ファイル、TLS の鍵、エディタの予備ファイル（ge の `accounts.toml.~日時~` は 0644 で作られる。ge の動きは
-  変えず、gemail で見つけて直す）
-- 設定のディレクトリの外にある `password_file`（imap・smtp）
-- 状態ディレクトリ（`~/.local/state/gemail/`）とその下すべて、アドレス帳。ただし状態ディレクトリの下の、
-  持ち主も書けない読み取り専用のファイル（本文の窓の preview/ の 0444。わざとそうしている）と、ge が
-  自分で 0644 で書き直す `excommand_history.json`・`search_history.json`・`state.json` は見ない。状態ディレクトリそのもの（ge が先に 0755 で
-  作ることがある）を 0700 にすれば、どちらもほかの利用者はたどれない
+- The settings directory (`~/.config/gemail/`) and everything under it: accounts.toml, imapprovider.toml, password files, TLS
+  keys, editor backups (ge creates `accounts.toml.~date~` as 0644; ge's behavior is unchanged, gemail finds and fixes them)
+- `password_file`s (imap, smtp) outside the settings directory
+- The state directory (`~/.local/state/gemail/`) and everything under it, and the address book. Excluded under the state
+  directory: read-only files that even the owner cannot write (preview/ of the message window, 0444 on purpose), and
+  `excommand_history.json`, `search_history.json` and `state.json`, which ge itself rewrites as 0644. Making the state directory
+  itself 0700 (ge may create it first as 0755) keeps other users out of both
 
-`ESC x mail-fix-permissions` は一覧（今の権限 → 直した後の権限、パス、種類）を読み取り専用の窓
-（メモリ上のバッファ `*権限の一覧*`）に出し、
-y/n で確かめてから直す。直すのはグループ・ほかの利用者の権限を外すことだけ（ふつうファイル 0600、
-ディレクトリ 0700）。シンボリックリンク（リンクの先は変えない）とほかの利用者のものは「直さない」として
-一覧に出す。IMAP Provider の Maildir などは `imapprovider check-permissions --fix` で直す
-（docs/imapprovider.md）。
+`ESC x mail-fix-permissions` shows a list (current permissions → after fixing, path, kind) in a read-only window (an in-memory
+buffer `*permissions*`) and fixes them after a y/n confirmation. It only removes group / other permissions (normally files 0600,
+directories 0700). Symbolic links (their targets are not changed) and files owned by other users are listed as "not fixed".
+The IMAP Provider's Maildir etc. are fixed with `imapprovider check-permissions --fix` ([imapprovider.md](imapprovider.md)).
 
-#### 一覧の表示（ファイルを作らない）
+#### Showing lists (without creating files)
 
-`mail-fix-permissions` の一覧は、ファイルを作らずに
-ge のエディタのメモリ上のバッファ（ge の unnamed・`*stdin*` と同じ、ファイルに結びつかないもの）に入れて
-読み取り専用で見せる。名前は `*権限の一覧*`（アドレス帳は専用の窓、下の「アドレス帳」）。全キーの一覧はバッファではなくミニバッファに出す
-（下の「キー案内行」）。
+The list of `mail-fix-permissions` is shown read-only in an in-memory buffer of ge's editor (like ge's unnamed and `*stdin*`,
+not tied to a file), without creating a file. The address book has its own window ("Address book" below). The full key list is
+shown in the minibuffer, not in a buffer ("Key hint row" below).
 
-- ge のエディタそのものなので、検索（C-s）、範囲選択とコピー（C-Space・M-w）、スクロールが使える。
-- 同じ一覧を出し直すと、それを見せている窓の中身を替える（窓もバッファも増えない）。
-- C-x 0 で閉じる（C-x b でほかのバッファに替える）と、次にメールの窓を描くときに ge のバッファの一覧から外す。
-- 手を入れていない扱いなので、終了のときに保存を聞かれない。
-- 作業領域にはファイルとして記録されない（ge はファイルの無いバッファの窓を空の名前で保存する）。作業領域を
-  戻すと、その窓は ge の普通のエディタの窓になり、バッファの一覧の最初のもの（ふつうは本文の窓の「読み込み中…」
-  のファイル）を見せる。そう戻った窓は、本文・作成の窓が最初に描くときに閉じる（`mailedit.Pane.dropStrayEditors`：
-  その窓のディレクトリのファイルを見せている ge のエディタの窓。最初の描画だけなので、後から C-x b で本文の
-  ファイルを選んだ窓は閉じない）。ほかのバッファ（unnamed など）を見せて戻った窓は、要らなければ C-x 0 で閉じる。
-- ge は見せたバッファの名前を最近のファイル（state.json）に記録するが、ESC x recent-open は無いファイルを
-  出さないので一覧には出ない（ge の unnamed と同じ）。
-- 前の版が書いていた状態ディレクトリの `keys/`・`reports/`・`contacts-list/` は、起動して最初に設定を読む
-  ときに 1 度だけ消す（ほかのディレクトリには触れない）。
-- 本文・作成の窓の表示（`preview/`・`compose/`）、C-c C-o で開く添付（`open/`）、画像（`images/`）、下書きは
-  ファイルが要るので今のまま。
+- It is ge's editor itself, so search (C-s), selection and copy (C-Space, M-w) and scrolling work.
+- Showing the same list again replaces the content of the window showing it (no extra windows or buffers).
+- After C-x 0 closes it (or C-x b switches to another buffer), it is removed from ge's buffer list the next time a mail window draws.
+- It is treated as unmodified, so quitting does not ask to save it.
+- It is not recorded as a file in the workspace (ge saves windows of file-less buffers with an empty name). After restoring the
+  workspace, that window becomes an ordinary ge editor window showing the first buffer in the list (normally the "loading…" file
+  of the message window). Such windows are closed when the message or compose window draws for the first time
+  (`mailedit.Pane.dropStrayEditors`: ge editor windows showing a file in that window's directory; only on the first draw, so a
+  window where you later chose the message file with C-x b is not closed). A window restored showing another buffer (unnamed
+  etc.) can be closed with C-x 0 if unneeded.
+- ge records the names of shown buffers in its recent files (state.json), but ESC x recent-open does not show files that do not
+  exist, so they do not appear (same as ge's unnamed).
+- `keys/`, `reports/` and `contacts-list/` in the state directory, written by earlier versions, are deleted once when the
+  configuration is first read after startup (no other directories are touched).
+- The display of the message and compose windows (`preview/`, `compose/`), attachments opened with C-c C-o (`open/`), images
+  (`images/`) and drafts still need files, so they stay as they are.
 
-#### 言語（i18n）
+#### Languages (i18n)
 
-画面の言語は accounts.toml の `[ui] language`（`ja`・`en`。`ja_JP.UTF-8` の形も受ける。知らない値はエラー）、
-書かなければ環境変数 `LC_ALL` > `LC_MESSAGES` > `LANG` の最初に値のあるもの（`ja…` なら日本語、ほかは英語）
-で決める。メールの窓を作る前（gemail の登録時）に設定を先に読んで決め、設定の読み直しでも決め直す
-（読み直しで言語を変えたときは、すでに出ている本文・一覧の見出しは開き直すまで前の言語のまま）。
-imapprovider の `check-permissions` の一覧は環境変数だけで決める。
+The UI language is `[ui] language` of accounts.toml (`ja`, `en`; forms like `ja_JP.UTF-8` are accepted; unknown values are an
+error), otherwise the first set one of `LC_ALL` > `LC_MESSAGES` > `LANG` (`ja…` gives Japanese, anything else English).
+It is decided before the mail windows are created (when gemail registers), reading the configuration early, and again on
+reload (when a reload changes the language, headings of messages and lists already shown stay in the old language until
+reopened). The `check-permissions` list of imapprovider uses the environment variables only.
 
-文言は `i18n` パッケージ（ルートモジュール）のカタログから `i18n.T`・`i18n.F`・`i18n.Tn` で引く。
-カタログは `i18n/ja.go`・`i18n/en.go` の map（メッセージ ID → 文。窓ごとの区切りはコメント）。gettext の .po や
-原文をキーにする方式は使わない。引数は `{名前}`、
-`id#one` は件数が 1 のときの形（英語の単数）。全部の ID と引数の名前が言語の間で揃っていること、
-同じ ID が 2 度無いこと（map の書き方なのでコンパイルで分かる）を確かめる。キーの説明（`ui.KeyDef` の Label・Group）と Ex コマンドの
-説明（`ui.Command` の D）はメッセージ ID で持ち、表示のときに引く。
+Strings come from the catalog of the `i18n` package (root module) through `i18n.T`, `i18n.F` and `i18n.Tn`.
+The catalogs are maps in `i18n/ja.go` and `i18n/en.go` (message ID → text; sections per window are separated by comments).
+gettext .po files and source-text keys are not used. Arguments are `{name}`; `id#one` is the form for a count of 1 (English
+singular). Tests check that all IDs and argument names match between languages, and that no ID appears twice (known at compile
+time, since it is a map literal). Key descriptions (Label and Group of `ui.KeyDef`) and Ex command descriptions (D of
+`ui.Command`) are held as message IDs and looked up when shown.
 
-- 窓の文言・確認・エコー行・エラーの短い理由・権限の一覧・見本のままの注意はカタログから出す。
-- 一覧の日付 `i18n.ShortDate`：今日は時刻、今年は月日と時刻、それより前は年月日（ja `09:05`・`12/12 09:00`・
-  `2025/01/02`、en `09:05`・`Dec 12 09:00`・`2025-01-02`）。列の幅は `i18n.ShortDateWidth`。
-- 本文の Date `i18n.LongDate`：ja `2026/12/21（月）15:04 (+0900)`、en `Mon, 2026-12-21 15:04 (+0900)`。ローカル時刻で
-  出し、元の時差（書いた人の時間帯）を必ず添える。相対表示（3 分前）は使わない。
-- 引用・転送の見出しの日時 `i18n.MediumDate`：ja `2026/12/21 15:04`、en `2026-12-21 15:04`。引用の見出しは
-  ja「… さんは書きました:」、en「On …, … wrote:」。言語は書く人（gemail の画面）の言語。
-- 大きさ `i18n.Size`（`1.5K`・`5.0M`、言語によらない）、件数 `i18n.Count`（ja `3 件`、en `3 messages`）。
-- 役割のあるメールボックス（INBOX と SPECIAL-USE の \\Drafts・\\Sent・\\Trash・\\Junk・\\Archive）は、メールボックスの窓・
-  一覧の見出し・移動先の選択で画面の言語の名前（ja 受信箱・下書き・送信済み・ゴミ箱・迷惑メール・アーカイブ、en Inbox など）で
-  出す（`[ui] special_names = false` でサーバーの名前のまま）。絞り込みはどちらの名前でも合う。SPECIAL-USE の無いサーバーで
-  役割を名前から推すとき（ゴミ箱・送信済みなど）は、画面の言語の名前、英語の名前、ほかの言語（de・es・fr・ja・zh）の順に探す。
-- 返信・転送の件名（`mailcore/subject`）：頭の接頭辞を各国語で読み（Re・AW・SV・Antw・Odp・回复・返信・Отв・Re[2]: など、
-  転送は Fwd・FW・WG・TR・RV・転送・转发 など。全角コロンも）、1 つの `Re: `・`Fwd: ` にまとめる（書くのはいつもこの 2 つ）。
-  1 文字の接頭辞（伊 R:・I:）は普通の件名と紛れるので受けない。件名で並べるときも同じ表で接頭辞と頭の [タグ] を除く。
-- 送るメールの文字コード（アカウントの `send_charset`）：`utf-8`（既定）か `iso-2022-jp`。iso-2022-jp では件名・名前を
-  `=?ISO-2022-JP?B?…?=`、本文を `text/plain; charset=ISO-2022-JP`・7bit で書く（添付のファイル名は RFC 2231 の UTF-8 のまま）。
-  件名・名前・本文に JIS X 0208 で表せない文字があれば、そのメールは UTF-8 で送り、送信の後のエコー行に
-  「（「𠮷」などが ISO-2022-JP で表せないため、UTF-8 で送りました）」と出す（ログにも残す）。下書きの保存はいつも UTF-8。
-  go-message は UTF-8 以外の charset の部分を書かないので、目印の Content-Type で組み立ててから差し替える（smtp/charset.go）。
-- 国際化ドメイン名（IDN、`mailcore/idn`）：宛先に `info@例え.jp` と書ける。送るときはドメインを punycode
-  （`info@xn--r8jz45g.jp`）にして SMTP のエンベロープとヘッダに入れ、見せるとき（本文の窓のヘッダ、返信・転送の宛先、
-  アドレス帳への登録など `compose.FormatAddress`）は Unicode に戻す。ローカル部（@ の前）の非 ASCII は SMTPUTF8 が
-  要るので扱わない（送信の前にエラー）。
-- 訳さないもの：ログ（gemail.log・Provider）、mailcore・Provider・サーバーのエラーの本文（括弧の中の詳しい理由）、
-  ヘッダ名（From・To など）、本文の画像の行の印 `[画像: …](…)`（表示の書式を兼ねる）。
+- Window texts, confirmations, the echo line, short error reasons, the permission list and the sample-settings warnings come from the catalog.
+- List dates `i18n.ShortDate`: time for today, month, day and time for this year, year, month and day before that (ja `09:05`,
+  `12/12 09:00`, `2025/01/02`; en `09:05`, `Dec 12 09:00`, `2025-01-02`). Column width is `i18n.ShortDateWidth`.
+- The Date in the message `i18n.LongDate`: ja `2026/12/21（月）15:04 (+0900)`, en `Mon, 2026-12-21 15:04 (+0900)`. Shown in local
+  time, always with the original offset (the writer's time zone). Relative forms (3 minutes ago) are not used.
+- Dates in quote and forward headings `i18n.MediumDate`: ja `2026/12/21 15:04`, en `2026-12-21 15:04`. The quote heading is
+  ja 「… さんは書きました:」, en "On …, … wrote:". The language is the writer's (gemail's UI language).
+- Sizes `i18n.Size` (`1.5K`, `5.0M`, language independent), counts `i18n.Count` (ja `3 件`, en `3 messages`).
+- Mailboxes with a role (INBOX and SPECIAL-USE \\Drafts, \\Sent, \\Trash, \\Junk, \\Archive) are shown with names in the UI
+  language (ja 受信箱, 下書き, 送信済み, ゴミ箱, 迷惑メール, アーカイブ; en Inbox …) in the mailbox window, list headings and the
+  destination picker (`[ui] special_names = false` keeps the server's names). Filters match either name. On servers without
+  SPECIAL-USE, when the role is guessed from names (Trash, Sent …), names are searched in the UI language, then English, then
+  other languages (de, es, fr, ja, zh).
+- Subjects of replies and forwards (`mailcore/subject`): leading prefixes are read in many languages (Re, AW, SV, Antw, Odp,
+  回复, 返信, Отв, Re[2]: …; for forwards Fwd, FW, WG, TR, RV, 転送, 转发 …; full-width colons too) and collapsed into one `Re: ` or
+  `Fwd: ` (only these two are written). One-letter prefixes (Italian R:, I:) are not accepted because they are confused with
+  ordinary subjects. Sorting by subject removes prefixes and leading [tags] with the same table.
+- Charset of sent mail (the account's `send_charset`): `utf-8` (default) or `iso-2022-jp`. With iso-2022-jp, subjects and names
+  are `=?ISO-2022-JP?B?…?=` and the body is `text/plain; charset=ISO-2022-JP`, 7bit (attachment file names stay RFC 2231 UTF-8).
+  If the subject, names or body contain characters JIS X 0208 cannot represent, that message is sent as UTF-8, and after sending
+  the echo line says so (also logged). Drafts are always saved as UTF-8. go-message does not write parts with charsets other than
+  UTF-8, so the message is built with a marker Content-Type and replaced afterwards (smtp/charset.go).
+- Internationalized domain names (IDN, `mailcore/idn`): recipients can be written like `info@例え.jp`. When sending, the domain is
+  converted to punycode (`info@xn--r8jz45g.jp`) for the SMTP envelope and headers; when showing (headers in the message window,
+  reply / forward recipients, adding to the address book … through `compose.FormatAddress`), it is converted back to Unicode.
+  Non-ASCII in the local part (before @) needs SMTPUTF8 and is not handled (an error before sending).
+- Not translated: logs (gemail.log, Provider), error texts of mailcore, the Provider and servers (the detailed reasons in
+  parentheses), header names (From, To …), and the image line marker `[画像: …](…)` in bodies (it doubles as the display format).
 
-## 操作
+## Operation
 
-`ESC x mail [名前]` でメール専用のワークスペース（状態ディレクトリの `<名前>.ge-workspace`、`gemail.OpenMail` →
-`mailWorkspace`）の RootTree（画面全体の窓の配置）`mail` に切り替え、左からメールボックス・一覧・本文の
-3 列の窓を並べ（`OpenLayout`。比率は全体の 0.1865 と残りの 0.4781、一覧の窓を選ぶ）。ワークスペースが開いていなければ `workspace.LoadFile` で読み、無ければ作る
-（`workspace.New` ＋ `SetFile`）。`mail` が無ければ作り、あれば切り替えるだけ（一覧の窓を閉じてしまっていれば、
-今の窓に並べ直す）。エディタとしての ge の既定のワークスペースには足さない（前の版が足した `mail` は残る）。
-元の画面には ge の C-x p で戻る。ファイルは ge の自動保存がほかのワークスペースと同じく書く。
-同時に 2 つの gemail が同じ状態ディレクトリを使うときは、`<名前>.ge-workspace.lock` の flock を取れた方だけが
-そのファイルを使い、もう一方は `workspace-tmp/<pid>-<乱数>/<名前>.ge-workspace` に書く（12 時間後に消す）。
-実行ファイル名（ge の `--exe-name`）が gemail で引数なしの起動なら、`<名前>.ge-workspace` を `--work` と同じに
-読み込む（`gemail.RestoreMailWhenNoArgs`。ファイルが無いとき・ロックを取れないとき・`GEMAIL_NO_RESTORE=1` では
-何もしない）。ほかの名前では
-素の ge と同じく何も戻さない。`ESC x mail 名前`（今と違う名前）と `ESC x mail-switch`（Tab で補完）は、今の名前の
-画面を `workspace.SaveFile` で書いてから閉じ、`mailenv.Shutdown` で接続を切り、名前を替えてから開き直す
-（`switch.go`。1 つのプロセスで開く名前は 1 つ。mailenv が 1 つの Env を全体で持つため）。`ESC x mail-new` もメールの画面に
-切り替えてから新しいメールを開く。窓の移動は ge の `C-x o`。各 Leaf の ESC-x コマンド（`mail-…`）は Leaf の Commands にもある。
+`ESC x mail [name]` switches to the RootTree (layout of windows on the whole screen) `mail` of the mail workspace
+(`<name>.ge-workspace` in the state directory, `gemail.OpenMail` → `mailWorkspace`) and lays out three columns from the left,
+mailboxes, list and message (`OpenLayout`; ratios 0.1865 of the whole and 0.4781 of the rest; the list window is selected).
+If the workspace is not open it is loaded with `workspace.LoadFile`, or created if missing (`workspace.New` + `SetFile`). If
+`mail` does not exist it is created; otherwise it just switches (if the list window was closed, they are laid out again in the
+current window). Nothing is added to ge's default editor workspace (a `mail` added by earlier versions remains). Go back with
+ge's C-x p. The file is written by ge's autosave like other workspaces.
+When two gemail processes use the same state directory at once, only the one that takes the flock of
+`<name>.ge-workspace.lock` uses that file; the other writes to `workspace-tmp/<pid>-<random>/<name>.ge-workspace` (deleted after
+12 hours). When the executable name (ge's `--exe-name`) is gemail and it starts without arguments, `<name>.ge-workspace` is
+loaded as with `--work` (`gemail.RestoreMailWhenNoArgs`; nothing happens when the file is missing, the lock cannot be taken, or
+`GEMAIL_NO_RESTORE=1`). With other names nothing is restored, as in plain ge. `ESC x mail <name>` (a name different from the
+current one) and `ESC x mail-switch` (Tab completes) write the current name's screen with `workspace.SaveFile`, close it,
+disconnect with `mailenv.Shutdown`, change the name and reopen (`switch.go`; one process opens one name, because mailenv holds
+one Env globally). `ESC x mail-new` also switches to the mail screen before opening a new message. Move between windows with
+ge's `C-x o`. Each Leaf's ESC-x commands (`mail-…`) are also in the Leaf's Commands.
 
-### キー案内行
+### Key hint row
 
-メールの窓（メールボックス・一覧・本文・作成・アドレス帳）の**下端（モード行の下）**に、その窓で今使える主なキーを
-1 行で常に出す（nano のヘルプ行のような形。キーは青の太字、説明は灰色、行の背景は少し明るい）。窓の下から
-「…一覧の行 → フィルター行 → モード行 → キー案内行」の順。本文・作成の窓（editorleaf を包んだもの）は editorleaf の
-モード行をその上に出す必要があるので、どの窓も「モード行の下」にそろえた。例（一覧の窓）：
+At the **bottom (below the mode line)** of the mail windows (mailboxes, list, message, compose, address book), one line always
+shows the main keys usable there now (like nano's help line: keys in bold blue, descriptions in gray, a slightly lighter
+background). From the bottom of the window: "… list rows → filter row → mode line → key hint row". The message and compose
+windows (wrapping editorleaf) must show editorleaf's mode line above it, so every window puts it "below the mode line".
+Example (list window):
 
 ```
- Enter 表示  Space 印  m 移動  d 削除  f 絞り込み  s 検索  M-r 返信  …  ? 全キー
+ Enter Show  Space Mark  m Move  d Delete  f Filter  s Search  M-r Reply  …  ? All keys
 ```
 
-- 中身は状況で変わる。一覧で印があると `m 移動(2通)  d 削除(2通)`、検索結果では先頭に `b 検索を解除`、
-  絞り込みの入力中は `Enter/C-g 戻る（絞り込みは残す）  BS 1 字消す  ↑↓ 選ぶ  C-u 消して解除`。
-- 窓の幅に入らない項目は後ろ（優先度の低いもの）から省き、最後の「全キー」は必ず残す。
-- 低い窓では出さない（メールボックスは 4 行、一覧は 5 行、本文・作成は 4 行未満）。一覧の行やフィルター行より先に省く。
-- 全キーの一覧：メールボックス・一覧・アドレス帳の窓は `?`、本文・作成の窓は `C-c ?`（エディタでは `?` が文字なので）。
-  ge の `lsp-document-symbols` などの一覧（ge の lsp_picker：ミニバッファで絞り込み、popupmenu で選ぶ）と同じ形で、
-  ミニバッファの下に `【見出し】` とキー・説明の行を出す（`ui.ShowKeys`、部品は `ui.Pick`＝gecore の popupmenu と
-  editorleaf のミニバッファ）。ファイルもバッファも作らない。
-  - 文字を打つと絞り込む（空白区切りの語が全部、キー・説明・見出しのどれかに含まれる行。大文字・小文字を区別しない。
-    `返信`・`c-n`・`m-` など）。合う行の無い見出しは出さない。
-  - ↑↓・C-n・C-p・PgUp・PgDn で動かす（popupmenu）。Enter でそのキーの動作を実行する。ge のエディタのキーなど
-    説明だけの行は実行せず、エコー行に「〈キー〉 で使います」と出す。見出しの行は選べない。
-  - C-g で閉じる（ge の取り消し）。
-- 隠す：`ESC x mail-key-hints` で出す・隠すを切り替える。既定を隠すにするなら accounts.toml に
-  `[ui]` `key_hints = false`。
+- The content changes with the situation. With marks in the list, `m Move (2)  d Delete (2)`; in search results, `b Leave
+  search` first; while typing a filter, `Enter/C-g back (filter stays)  BS delete a char  ↑↓ choose  C-u clear`.
+- Items that do not fit the width are dropped from the end (lower priority); the final "All keys" always stays.
+- Not shown in short windows (fewer than 4 rows for mailboxes, 5 for the list, 4 for message and compose). It is dropped before
+  the list rows and the filter row.
+- The full key list: `?` in the mailbox, list and address book windows; `C-c ?` in the message and compose windows (`?` is a
+  character in an editor). Like ge's `lsp-document-symbols` list (ge's lsp_picker: filter in the minibuffer, choose in a
+  popupmenu), it shows `【heading】` and key / description lines below the minibuffer (`ui.ShowKeys`, built from `ui.Pick` =
+  gecore's popupmenu and editorleaf's minibuffer). No file or buffer is created.
+  - Typing filters (lines where every space-separated word appears in the key, description or heading; case-insensitive;
+    `reply`, `c-n`, `m-` …). Headings without matching lines are hidden.
+  - ↑↓, C-n, C-p, PgUp, PgDn move (popupmenu). Enter runs the key's action. Description-only lines such as ge's editor keys
+    are not run; the echo line says "Press 〈key〉 (a ge key)". Heading lines cannot be selected.
+  - C-g closes (ge's cancel).
+- Hiding: `ESC x mail-key-hints` toggles it. To hide it by default, set `[ui]` `key_hints = false` in accounts.toml.
 
-案内行・全キーの一覧・キーの割り当ては、窓ごとのキーの表（`ui.KeyDef` の並び：キー・説明・案内に出すか・動作）
-1 つから作るので食い違わない（テストの `leaftest.CheckKeyDefs` で、表のどのキーを押してもその項目の動作が呼ばれる
-こと、同じキーを別の項目が奪っていないことを確かめる）。docs/keys.md も同じ表から作り、テストで比べる。本文・作成の窓は editorleaf を包んだ窓なので、
-`mailedit.Pane` が案内行の分だけ 1 行低い領域（上に詰めたもの）を editorleaf に渡し、その下に案内行を描く。
+The hint row, the full key list and the key bindings are all made from one key table per window (a list of `ui.KeyDef`: keys,
+description, whether to hint, action), so they cannot disagree (the test `leaftest.CheckKeyDefs` checks that pressing any key in
+the table calls that entry's action and that no other entry steals the same key). docs/keys.md is generated from the same table
+and checked by tests. The message and compose windows wrap editorleaf, so `mailedit.Pane` gives editorleaf an area one row
+shorter (packed to the top) and draws the hint row below it.
 
-メールボックス・一覧・アドレス帳の窓は、ge の popupmenu と同じく、選んでいる行の上下に 2 行を残してスクロールする
-（低い窓では残す行が減る。先頭と末尾では端の行まで選べる。`ui.Cursor`）。
+The mailbox, message list and address book windows scroll like ge's popupmenu, keeping 2 rows above and below the selected
+row (fewer in a low window; at the top and the bottom the selection reaches the edge row. `ui.Cursor`).
 
-### メールボックス（maildirleaf）
+### Mailboxes (maildirleaf)
 
-| キー | 動作 |
+| Key | Action |
 |---|---|
-| ↑↓ C-p C-n j k / PgUp PgDn M-v C-v / Home End ESC < ESC > | 移動 |
-| カーソルが当たる | 一覧の窓に表示を始める（窓は移らない。下の「カーソルに連動した表示」） |
-| Enter | 一覧の窓に移る（select-mailbox）。中間の階層では折りたたみ。接続できずにいるアカウントの行では今すぐ再接続 |
-| ← → / - + | 折りたたむ・開く |
-| f | 名前で絞り込む入力に入る（下の「絞り込み」） |
-| Tab | 購読しているものだけ表示 |
-| u | 未読があるものだけ表示（子に未読がある親は残る。モード行に「未読ありのみ」、作業領域に保存） |
-| Insert / Delete / F2 / S | 作成（選んだものの下）/ 削除（確認、INBOX は不可）/ 改名（同じ親の下）/ 購読の切り替え |
-| C-l / M-n | 取り直す / 新しいメール |
-| M-c | 選んだアカウントに今すぐ接続し直す（ESC-x `mail-connect`） |
-| ESC x mail-reload-config | accounts.toml を読み直す（上の「設定の読み直し」）。`?` の一覧の【その他】にも出す |
+| ↑↓ C-p C-n j k / PgUp PgDn M-v C-v / Home End ESC < ESC > | move |
+| cursor on a row | starts showing it in the list window (the active window stays; "Following the cursor" below) |
+| Enter | move to the list window (select-mailbox). Folds intermediate levels. On the row of an account that cannot connect, reconnects now |
+| ← → / - + | fold / unfold |
+| f | start typing a name filter ("Filtering" below) |
+| Tab | show only subscribed mailboxes |
+| u | show only mailboxes with unread messages (parents with unread children stay; "with unread only" on the mode line; saved in the workspace) |
+| Insert / Delete / F2 / S | create (under the selected one) / delete (confirmation; not INBOX) / rename (under the same parent) / toggle subscription |
+| C-l / M-n | fetch again / new message |
+| M-c | reconnect the selected account now (ESC-x `mail-connect`) |
+| ESC x mail-reload-config | reload accounts.toml ("Reloading the configuration" above). Also listed under 【Other】 of `?` |
 
-未読の数は各メールボックスの行の右に出す（STATUS の UNSEEN。0 なら出さない）。閉じている階層（メールボックス・
-中間の階層・アカウント）には、その下の全部のメールボックスの未読の合計を括弧で添える（自分に 3、下に 12 なら
-`3 (12)`、自分に無ければ `(12)`）。合計は購読のみ・未読のみの表示にかかわらず全部を数える。アカウントの行は
-接続状態や注意を出しているときはそちらを優先する。
+Unread counts are shown at the right of each mailbox row (UNSEEN of STATUS; nothing when 0). Collapsed levels (mailboxes,
+intermediate levels, accounts) also show the total unread of all mailboxes below them in parentheses (`3 (12)` for 3 of its
+own and 12 below, `(12)` when it has none itself). The total counts every mailbox regardless of subscribed-only and
+unread-only. On an account row, the connection state or warnings take precedence.
 
-購読しているメールボックスの行の左端（字下げの空き）に `✓` を出す。S で切り替えると、一覧の取り直しを待たずに変わる。
+Subscribed mailboxes have a `✓` at the left edge of the row (in the indentation). S changes it at once, without waiting for
+the list to be fetched again.
 
-#### カーソルに連動した表示（メールボックスの窓・一覧の窓で共通）
+#### Following the cursor (shared by the mailbox and list windows)
 
-カーソルが当たると隣の窓に表示を始め、Enter でその窓に移る（2026-12-24）。重くならないように：
+A row under the cursor starts showing in the next window, and Enter moves to that window (2026-12-24). To keep it light:
 
-- 今の窓のカーソルが `ui.FollowDelay`（120 ms）止まってから 1 回だけ頼む。押し続けて通り過ぎた行は読まない（`ui.Follower`）。
-- 一覧・本文の読み込みは窓ごとに 1 つずつ。読んでいる間に頼まれたものは最後の 1 つだけを読み、要らなくなった読み込みは
-  残り（本文・画像）を省く。古い結果は捨てる（`ui.Latest`）。取り消すと IMAP の接続を張り直すことになるので、2 秒
-  （`ui.SupersedeGrace`）待っても終わらないときだけ取り消して次を始める。
-- 表示しているものへの Enter では読み直さない（取り直すのは C-l、本文は `mail-preview-refresh`）。
-- 隣の窓が無い、または本文の窓が作成に入れ替わっているときは、カーソルでは何もしない（窓を開くのは Enter だけ）。
-- 既読にするのは Enter で開いたときだけ。C-x o で本文の窓に移っただけ・作業領域を戻しただけでは付けない。
+- A request is sent once, after the cursor of the active window has rested for `ui.FollowDelay` (120 ms). Rows passed while a
+  key is held are not loaded (`ui.Follower`).
+- The list and message windows each load one thing at a time. Of the requests made meanwhile only the last is loaded, and a
+  load no longer needed skips its remaining parts (body, images). Old results are dropped (`ui.Latest`). Cancelling costs an
+  IMAP reconnection, so a load is cancelled only when it has not finished 2 seconds (`ui.SupersedeGrace`) after being superseded.
+- Enter on what is already shown does not load it again (C-l fetches again; `mail-preview-refresh` for the message).
+- Without the next window, or while compose replaces the message window, the cursor does nothing (only Enter opens windows).
+- Only opening with Enter marks a message read; moving to the message window with C-x o or restoring the workspace does not.
 
-要求の `Follow`（`mailcore.ShowMailboxRequest`・`ShowMessageRequest`）が true なら、カーソルが当たっただけの表示。
+`Follow` in the request (`mailcore.ShowMailboxRequest`, `ShowMessageRequest`) is true when only the cursor is on the row.
 
-#### 絞り込み（メールボックスの窓・一覧の窓で共通）
+#### Filtering (shared by the mailbox and list windows)
 
-文字キーはそのままでは窓の操作（一覧の m で移動など）で、絞り込みには入らない。
+Character keys operate the window as they are (m moves in the list, etc.) and do not start filtering.
 
-| キー | 動作 |
+| Key | Action |
 |---|---|
-| f | 絞り込みの入力に入る（フィルター行の頭が強調され、カーソルが入力の末尾に出る） |
-| 入力中の文字（Space、+ - m d なども） | 絞り込みに入る。一覧はその場で絞り込まれる |
-| 入力中の Backspace C-h / C-u | 1 文字消す / 全部消す |
-| 入力中の Enter / C-g | 入力を抜けて窓の操作に戻る（絞り込みはそのまま）。ほかの窓に移っても抜ける |
-| 入力中の ↑↓ PgUp PgDn、M-… | 窓の操作（絞り込んだまま選べる） |
-| 解除 | もう一度 f で入力に入り、C-u（か Backspace）で消す |
+| f | start typing the filter (the head of the filter row is highlighted and the cursor appears at the end of the input) |
+| characters while typing (Space, + - m d … too) | go into the filter. The list is filtered on the spot |
+| Backspace C-h / C-u while typing | delete one character / delete all |
+| Enter / C-g while typing | leave the input and return to operating the window (the filter stays). Moving to another window also leaves |
+| ↑↓ PgUp PgDn, M-… while typing | operate the window (choose while filtered) |
+| clearing | enter the input again with f, and delete with C-u (or Backspace) |
 
-絞り込みの文字は、モード行のすぐ上の**フィルター行**（「 絞り込み: 」の後ろ）に出す。入力中でなく空のときは
-「（f で入力）」と薄く出す。入力中だけプロンプトを強調し、入力欄をエディタの背景色にして、テキストカーソルを
-その末尾に置く（IME の変換中の文字がそこに表示される）。入力中でないときはカーソルを出さない。入力が窓の幅に
-収まらないときは先頭を削って末尾とカーソルを見せる（最後の 1 桁はカーソル用）。狭くてプロンプトが入らなければ
-行全体を入力にする。モード行には件数（`(2/4)`：合ったもの／全部）だけを出す。低い窓（メールボックスは 3 行未満、
-一覧は 4 行未満）ではフィルター行を出さず、モード行に絞り込みを出す（入力中はカーソルをその末尾に）。
+The filter text is shown in the **filter row** right above the mode line (after " Filter: "). When not typing and empty, it
+shows "(f to type)" dimmed. Only while typing is the prompt highlighted, the input field given the editor background, and the
+text cursor placed at its end (characters being composed by an IME appear there). When not typing there is no cursor. If the
+input does not fit the window width, the beginning is cut to show the end and the cursor (the last column is for the cursor).
+If even the prompt does not fit, the whole row is the input. The mode line shows only the count (`(2/4)`: matched / total). In
+short windows (fewer than 3 rows for mailboxes, 4 for the list) there is no filter row; the filter is shown on the mode line
+(with the cursor at its end while typing).
 
-ge の C-g は窓より前の段で処理されて窓には届かないので、入力中は ge の CancelManager に登録して C-g で入力を
-抜ける（`ui.FilterInput`）。描画は `ui.Painter.FilterRow` を共用する。
+ge's C-g is handled at a stage before the window and never reaches it, so while typing the window registers with ge's
+CancelManager to leave the input on C-g (`ui.FilterInput`). Drawing shares `ui.Painter.FilterRow`.
 
-accounts.toml で `hide_mailboxes = true` のアカウントは、この窓にだけ出さない（接続状態と設定への注意も出ない。
-`gemail.log` には書く）。ほかの窓と機能は変わらない。全部のアカウントがそうなら、その旨を 1 行出す。
-Maildir を共通にしたアカウントで送ったメール・下書きは、残したアカウントの Sent・Drafts に見える。
+Accounts with `hide_mailboxes = true` in accounts.toml are left out of this window only (including their connection state and
+settings warnings, which still go to `gemail.log`). Other windows and features do not change. If every account is hidden, a line
+says so. Mail sent and drafts saved from accounts sharing one Maildir appear in Sent and Drafts of the account that is shown.
 
-アカウントの行の右に接続状態を出し、そのアカウントを選ぶとモード行に理由を出す。
+The connection state is shown to the right of the account's row, and selecting the account shows the reason on the mode line.
 
-- 最初の接続の間：「接続中…」
-- 接続できないとき：行に「オフライン 12秒後に再接続」（残り秒数は 1 秒ごとに更新、試している間は「再接続中…」）、
-  モード行に「自宅：connection refused」のような理由。再接続を待つ間は、表示を「接続中」に戻さない。
-- 認証に失敗したとき：行に「認証エラー」、モード行に理由と「（Alt+c で再接続）」。自動では再試行しない。
+- During the first connection: "connecting…"
+- When it cannot connect: "offline, reconnecting in 12s" on the row (the seconds update every second; "reconnecting…" while
+  trying), and a reason such as "Home: connection refused" on the mode line. While waiting to reconnect, the display does not
+  go back to "connecting".
+- When authentication fails: "authentication error" on the row, and the reason plus "(Alt+c reconnects)" on the mode line. It
+  is not retried automatically.
 
-状態は Core の通知を受けたときの最新の値で直す。メールボックスはアカウントごとに別々に読むので、応答しない
-サーバーのアカウントがあっても、他のアカウントは表示される。接続の失敗・認証の失敗・接続できたことは
-`gemail.log` に書く（同じ失敗は 1 度だけ）。
+The state is updated with the latest value when Core's notifications arrive. Mailboxes are loaded per account, so one account
+with an unresponsive server does not keep the others from showing. Connection failures, authentication failures and
+successful connections are written to `gemail.log` (the same failure once).
 
-### 一覧（maillistleaf）
+### List (maillistleaf)
 
-キーは利用者が決めた次の表のとおり（2026-12-20）。表に無いキーは割り当てない。`?` で開く全キーの一覧もこの表と
-同じ区分・順序・表記で、テスト（`TestKeyList`）で文字どおり比べている。ESC r などは、Alt を ESC として送る端末
-（tmux など）で届く形。以下の操作は印のメール、なければカーソル行に効く。
+The keys follow the table below, decided by the user (2026-12-20). Keys not in the table are not bound. The full key list of `?`
+uses the same sections, order and notation, and the test (`TestKeyList`) compares it literally. ESC r etc. are the forms that
+arrive on terminals sending Alt as ESC (tmux …). The operations below apply to the marked messages, or to the cursor row if
+none are marked.
 
-| 区分 | キー | 動作 |
+| Section | Key | Action |
 |---|---|---|
-| メールの操作 | カーソルが当たる | 本文の窓に表示を始める（窓は移らず、既読にしない。下書きも本文として見せるだけ） |
-| | Enter | 本文の窓に移り、既読にする（Drafts のメールは本文の窓を作成に入れ替えて開く） |
-| | Space / C-@ | 印（付ける・外して次の行へ） |
-| | m | 移動（行き先をポップアップで選ぶ。下の「移動・コピーの行き先」） |
-| | d | 削除（2 通以上は確認。削除方針は Core の設定） |
-| | f | 絞り込み（件名・差出人、読み込んだ分。上の「絞り込み」） |
-| | s / C-s | 検索（このメールボックス、サーバー検索） |
-| | M-r / ESC r | 返信 |
-| | M-a / ESC a | 全員に返信 |
-| | M-f / ESC f | 転送 |
-| | M-n / ESC n | 新規 |
-| | u | 既読・未読 |
-| | ! | フラグ |
-| | c | コピー（移動と同じポップアップ） |
-| | o | ソートの項目（到着順・日付・差出人・件名・サイズ） |
-| | O | 昇順・降順 |
-| | U | 未読だけ（サーバーで絞る。モード行に [未読のみ]、作業領域に保存。読んだメールは取り直すまで残る。検索結果では使えない。2026-12-22 に追加） |
-| | R | 振り分けを実行（ESC x `mail-apply-rules` と同じ。印のメール、なければ今のメールボックスの全部に rules.toml を当てる。件数と行き先を見せて確かめる。[rules.md](rules.md)。2026-12-23 に追加） |
-| | J | 迷惑メールに指定・解除（下の「迷惑メールの指定・解除」。2026-12-23 に追加） |
-| | z / C-_ | メールの移動を元に戻す（下の「移動を元に戻す」。C-_ は端末が C-/ で送るもの。2026-12-23 に追加） |
-| | S | アカウント全体を検索 |
-| | b | 検索を解除 |
-| | M-e | 削除済みを消去（expunge） |
-| | C-c C-b | アドレス帳に登録（選んだメールの差出人・宛先。本文の窓と同じ、2026-12-21 に追加） |
-| | C-l | 取り直す |
-| カーソル | Down / C-n / j、Up / C-p / k | 下へ・上へ |
-| | PgDn / C-v、PgUp / M-v | 次・前のページ |
-| | Home / ESC <、End / ESC > | 先頭・末尾 |
-| 絞り込みの入力中（f で入る） | Enter / C-g | 入力を抜けて一覧に戻る（絞り込みはそのまま） |
-| | Backspace / C-h | 1 文字消す |
-| | C-u | 全部消す（絞り込みの解除） |
-| その他 | ? | 全キー |
+| Message operations | cursor on a row | starts showing it in the message window (the active window stays, the message is not marked read, a draft is only shown) |
+| | Enter | move to the message window and mark the message read (a message in Drafts opens with the message window replaced by compose) |
+| | Space / C-@ | mark (set / clear and go to the next row) |
+| | m | move (choose the destination in a popup; "Move / copy destination" below) |
+| | d | delete (confirmation for 2 or more; the delete policy is Core's setting) |
+| | f | filter (subject, sender; loaded messages only; "Filtering" above) |
+| | s / C-s | search (this mailbox, server-side) |
+| | M-r / ESC r | reply |
+| | M-a / ESC a | reply all |
+| | M-f / ESC f | forward |
+| | M-n / ESC n | new |
+| | u | read / unread |
+| | ! | flag |
+| | c | copy (same popup as move) |
+| | o | sort key (arrival, date, sender, subject, size) |
+| | O | ascending / descending |
+| | U | unread only (filtered by the server; [unread only] on the mode line; saved in the workspace; messages you read stay until reloaded; not available for search results; added 2026-12-22) |
+| | R | apply the sorting rules (same as ESC x `mail-apply-rules`: the marked messages, or all in this mailbox; shows counts and destinations to confirm. [rules.md](rules.md); added 2026-12-23) |
+| | J | junk / not junk (see "Junk and not junk" below; added 2026-12-23) |
+| | z / C-_ | undo moving messages (see "Undoing a move" below; C-_ is what terminals send for C-/; added 2026-12-23) |
+| | S | search the whole account |
+| | b | leave the search |
+| | M-e | erase deleted messages (expunge) |
+| | C-c C-b | add to the address book (sender and recipients of the selected message; same as the message window, added 2026-12-21) |
+| | C-l | fetch again |
+| Cursor | Down / C-n / j, Up / C-p / k | down, up |
+| | PgDn / C-v, PgUp / M-v | next, previous page |
+| | Home / ESC <, End / ESC > | first, last |
+| While typing a filter (entered with f) | Enter / C-g | leave the input and return to the list (the filter stays) |
+| | Backspace / C-h | delete one character |
+| | C-u | delete all (clear the filter) |
+| Other | ? | all keys |
 
-#### 迷惑メールの指定・解除
+#### Junk and not junk
 
-J（ESC x `mail-toggle-junk`）は印のメール、なければカーソル行に効く。2 通以上は確かめる。
+J (ESC x `mail-toggle-junk`) works on the marked messages, or the cursor row. Two or more ask first.
 
-- 指定：キーワード `$Junk` を付けて `$NotJunk` を外し、迷惑メールのメールボックスに移す。メールボックスは役割
-  `\Junk`、無ければよくある名前（Junk・Spam・迷惑メールなど）で探し、それも無ければ `Junk` を作って購読する。
-- 解除：1 通目が迷惑メールのメールボックスにあれば解除になる。`$NotJunk` を付けて `$Junk` を外し、受信箱に戻す
-  （元のメールボックスは覚えていない）。解除したメールは、振り分けの規則に合っても迷惑メールには戻さない。
-- J の印の解除：1 通目がほかのメールボックスにあって、フィルタの `J` の印（`$AutoJunk`）が付いていれば、これも解除になる。
-  印を外して `$NotJunk` を付けるだけで、メールは動かさない。`?` の印と印の無いメールは指定になる。`J` の印のメールを
-  迷惑メールと認めて移すには `mail-junk` を使う。
-- どちらかを決めて使うなら `mail-junk`・`mail-not-junk`。迷惑メールの外にあるメールの `mail-not-junk` は
-  キーワードだけを変える。
+- Junk: adds the keyword `$Junk`, removes `$NotJunk`, and moves the messages to the junk mailbox: the one with the role
+  `\Junk`, or a common name (Junk, Spam, …), or else a new subscribed `Junk`.
+- Not junk: this is what J does when the first message is in the junk mailbox. Adds `$NotJunk`, removes `$Junk`, and moves
+  the messages to the Inbox (the original mailbox is not remembered). The sorting rules do not send such a message back
+  to the junk mailbox.
+- Clearing a `J` mark: when the first message is in another mailbox and has the filter's `J` mark (`$AutoJunk`), J also means
+  not junk. It only removes the mark and adds `$NotJunk`; nothing is moved. Messages marked `?` or without a mark become junk.
+  To agree with a `J` mark and move the message to the junk mailbox, use `mail-junk`.
+- `mail-junk` and `mail-not-junk` always do the one or the other. `mail-not-junk` on a message outside the junk mailbox
+  changes the keywords only.
 
-手元の迷惑メールのフィルタを使っていれば（[spam.md](spam.md)）、指定・解除したメールをフィルタに学ばせ、フィルタの付けた印
-（`$AutoJunk`・`$MaybeJunk`）を外す。まとめて学ばせるのは `mail-spam-train`、判定の理由を見るのは `mail-spam-why`。
+When the local spam filter is in use ([spam.md](spam.md)), it learns from these operations and its own marks (`$AutoJunk`,
+`$MaybeJunk`) are removed. `mail-spam-train` trains with many messages at once; `mail-spam-why` shows why a message was judged so.
 
-#### 重複したメールの削除
+#### Deleting duplicates
 
-同じメールが何通も入ってしまったとき、1 通を残して削除する。キーは割り当てていない（ESC x のコマンドだけ）。どちらも
-件数を見せて y/n で確かめ、自動では動かない。判定は `dedupe` パッケージ。
+When the same message ended up in a mailbox several times, these keep one and delete the rest. They have no key (ESC x
+commands only). Both show the count and ask y/n; nothing runs by itself. The `dedupe` package decides what is a duplicate.
 
-| コマンド | 対象 |
+| Command | Works on |
 |---|---|
-| `mail-dedupe` | 印のメール、なければ今のメールボックスの全部（読み込んでいない分も） |
-| `mail-dedupe-account` | 今のアカウントのメールボックスを 1 つずつ（ゴミ箱と下書きは除く）。確認にメールボックスごとの数を出す |
+| `mail-dedupe` | the marked messages, or all in this mailbox (including those not loaded yet) |
+| `mail-dedupe-account` | each mailbox of this account in turn (not Trash and Drafts); the question shows the count per mailbox |
 
-- 重複とみなすのは、1 つのメールボックスの中で、Message-ID が同じで原文も同じもの。原文は必ず取って比べる。受信の経路で
-  付くヘッダ（`Received`・`Return-Path`・`Delivered-To`・`Authentication-Results`・`X-Spam-Status` など）だけは違ってよく、
-  その数を確認に出す（2 つのアドレスに届いた写しなど）。本文やほかのヘッダ（`List-Id` など）が違えば別のメール。
-- Message-ID の無いメールは、経路のヘッダも含めて全部が同じものだけ。
-- 別のメールボックスにある写し（受信箱とゴミ箱、送信済みと受信箱など）は重複とみなさない。
-- 残すのは一番先に届いた 1 通。ほかの写しに付いている既読・返信済み・フラグ・キーワードを引き継ぐ。`$Junk`・`$NotJunk` は、
-  残すメールにどちらも無く、写しの指定が食い違わないときだけ引き継ぐ。フィルタの印（`J`・`?`）は引き継がない。
-- 下書きと、削除の印（`\Deleted`）の付いたメールには触らない。
-- 削除は d と同じ（既定はゴミ箱へ。z で引き継いだフラグごと元に戻る）。
-- ゴミ箱の中で `mail-dedupe` を使うと完全に消え、z でも戻せない。確認にそう出し、経路のヘッダも含めて全部が同じもの
-  だけを消す。アカウントの設定が `delete = "expunge"` のときは、ゴミ箱の外でも d と同じく完全に消える。
-- 確認を待つ間に残すメールが消えたり動いたりした組には触らず、その数を知らせる。
-- 検索結果では使えない。
+- Duplicates are messages in one mailbox with the same Message-ID and the same source. The source is always fetched and
+  compared. Only headers added on delivery (`Received`, `Return-Path`, `Delivered-To`, `Authentication-Results`,
+  `X-Spam-Status` and the like) may differ, as in copies that came to two addresses; the question shows how many do.
+  A different body or any other header (`List-Id`, …) makes it another message.
+- Messages without a Message-ID must be the same in full, delivery headers included.
+- Copies in different mailboxes (Inbox and Trash, Sent and Inbox, …) are not duplicates.
+- The one that arrived first is kept. It takes over the read and answered state, flag and keywords of the others. `$Junk` and
+  `$NotJunk` are taken over only when the kept message has neither and the copies agree. The filter's marks (`J`, `?`) are not.
+- Drafts and messages marked `\Deleted` are left alone.
+- Deleting works like d (to Trash by default; z puts them back and undoes the flags taken over).
+- `mail-dedupe` inside Trash deletes for good, and z cannot bring the messages back. The question says so, and only messages
+  that are the same in full are deleted. With `delete = "expunge"` in the account settings, deletion is permanent outside
+  Trash too, as with d.
+- If the message to keep disappeared or moved while the question was open, its copies are left alone and counted in the result.
+- Not available for search results.
 
-#### 取り込み直しで戻ったメールに印を付ける
+#### Marking mail that came back
 
-POP3 の記録が無くなったときなどに、捨てた・整理したメールがもう一度受信箱などに入ることがある。ESC x
-`mail-mark-copies` は、今のメールボックスの**未読**のメールのうち、同じメールがゴミ箱やほかのメールボックスに先に届いて
-いるものに印を付ける。動かしはしないので、印を見て、違うものは Space で外し、d で捨てる（z で戻せる）。
+Mail you deleted or filed can arrive again, for example when the POP3 record is lost. ESC x `mail-mark-copies` marks the
+**unread** messages in this mailbox whose same message arrived earlier in Trash or another mailbox. It moves nothing: look
+at the marks, clear wrong ones with Space, and delete with d (z puts them back).
 
-- 同じメールかどうかは `mail-dedupe` と同じ決まり（原文を比べる。受信経路のヘッダだけは違ってよい）。
-- 先に届いた方かどうかは受信日時で決める。後から入った写しがほかにあっても、印は付けない。
-- 既読のメールには付けない（整理して残したメールにも、ゴミ箱に古い写しのあることがあるため）。
-- 送信済みと下書きにある写しは見ない（自分に送ったメールなど）。ゴミ箱・下書き・送信済みの中と検索結果では使えない。
-- 一覧を全部読み込み、今の印と絞り込み（f）を解いて付け直す。「未読だけ」（U）はそのまま。
+- "The same message" is decided as in `mail-dedupe` (the source is compared; only delivery headers may differ).
+- Which one arrived earlier is decided by the arrival time. A copy that arrived later elsewhere does not count.
+- Read messages are never marked, because a message you filed and kept may also have an older copy in Trash.
+- Copies in Sent and Drafts are ignored (mail sent to yourself). Not available in Trash, Drafts, Sent and search results.
+- The whole list is loaded, and the current marks and the filter (f) are replaced. "Unread only" (U) stays.
 
-#### 移動を元に戻す
+#### Undoing a move
 
-z か C-/（ESC x `mail-undo`。本文の窓では C-/）は、最後にメールを動かした操作を丸ごと元に戻す。続けて押すと、その前の
-操作へさかのぼる（100 回分）。確かめずに実行し、何をどこへ戻したかをエコー行に出す。
+z or C-/ (ESC x `mail-undo`; C-/ in the message window) undoes the whole last operation that moved messages. Press it again
+for the operation before that (up to 100). It does not ask, and the echo line tells what went back where.
 
-| 操作 | 戻すもの |
+| Operation | What is restored |
 |---|---|
-| m（移動） | 元のメールボックス（検索結果からまとめて動かしたものも、それぞれの元の場所） |
-| d・本文の窓の Delete（削除） | ゴミ箱から元の場所へ。削除方針が `\Deleted` を付けるだけなら、その印を外す |
-| J・`mail-junk`・`mail-not-junk` | 元の場所、`$Junk`・`$NotJunk`・フィルタの印、フィルタの学習（学ぶ前の状態） |
-| R（振り分けを今あるメールに実行） | 元の場所と、規則の変えた既読・フラグ・キーワード |
-| `mail-dedupe`・`mail-dedupe-account` | 元の場所と、残したメールに引き継いだ既読・フラグ・キーワード |
+| m (move) | the original mailbox (each message its own, when moved together from search results) |
+| d, Delete in the message window | from the trash back to the original mailbox; when the delete policy only sets `\Deleted`, that flag is removed |
+| J, `mail-junk`, `mail-not-junk` | the original mailbox, `$Junk` / `$NotJunk` / the filter's marks, and what the filter learned (back to the state before) |
+| R (sorting existing mail) | the original mailbox and the read state, flags and keywords the rules changed |
+| `mail-dedupe`, `mail-dedupe-account` | the original mailbox, and the read state, flags and keywords the kept message took over |
 
-- 戻せないもの：完全に消したメール（ゴミ箱の中での削除、M-e）。ほかの端末で動かした・消したメールは、数を知らせて残りを戻す。
-- 対象外：コピー、既読・フラグだけの変更、`mail-spam-train`、届いたときの自動の振り分け（利用者の操作ではないもの）。
-- 接続が切れて戻せなかった分は残り、もう一度実行すると続きから戻す。
-- そのとき作ったメールボックス（`Junk`、規則の行き先など）は消さない。
-- 戻したメールには、新着の自動振り分けを当てない（また動いてしまうため）。
-- 記録はメモリだけに置く（`undo` パッケージ、`mailenv.Moves`）。gemail を終えるか、メールの名前を切り替えると消える。
+- Cannot be undone: messages deleted for good (deleting inside the trash, M-e). Messages moved or deleted by another client
+  are counted in the result, and the rest go back.
+- Not covered: copying, changes of only the read state or flag, `mail-spam-train`, and the automatic sorting of new mail (not
+  something the user did).
+- What could not be moved back because the connection was lost is kept; undo again to retry.
+- Mailboxes created along the way (`Junk`, destinations of rules) are not removed.
+- The automatic sorting of new mail is not applied to messages that were put back (they would move away again).
+- The record is kept in memory only (the `undo` package, `mailenv.Moves`). It is gone when gemail exits or the mail name is
+  switched.
 
-#### 移動・コピーの行き先
+#### Move / copy destination
 
-m・c で、同じアカウントのメールボックスを ge の popupmenu（gecore/popupmenu、C-x C-b などと同じもの）に出し、
-ミニバッファの入力で絞り込んで選ぶ。見た目はメールボックスの窓と同じ（アカウントの行、2 桁ずつの字下げ、子のある
-ものに ▾、未読数を右にそろえる、INBOX・下書き・送信済み・アーカイブ・迷惑・ごみ箱・名前の順）：
+m and c show the mailboxes of the same account in ge's popupmenu (gecore/popupmenu, the same one as C-x C-b), filtered by the
+minibuffer input. It looks like the mailbox window (account row, indentation of 2 columns, ▾ on mailboxes with children, unread
+counts aligned to the right, ordered INBOX, Drafts, Sent, Archive, Junk, Trash, then by name):
 
 ```
- ▾ テスト
-     INBOX（今のメールボックス）
+ ▾ Test
+     INBOX (current mailbox)
      Drafts
      Sent
    ▾ Archive
        2026                       1
-   ▾ 仕事
-       顧客
-2 通の移動先（文字で絞り込み）: ~
-7 件  ↑↓ で選び Enter で決定、C-g で取り消し
+   ▾ Work
+       Customers
+Move destination for 2 messages (type to filter): ~
+7 items  ↑↓ choose, Enter decide, C-g cancel
 ```
 
-- 絞り込みはメールボックスの窓と同じ一致（パス「親/子」に含む、大文字小文字を区別しない、日本語も可）。絞り込むと
-  合ったものをパスで並べる（`仕事/顧客`）。カーソルはミニバッファの入力の末尾（IME の変換中の文字がそこに出る）。
-- ↑↓ C-n C-p PgUp PgDn は ge の popupmenu のキー、Enter で決める、C-g で取り消す（ESC は ge では次のキーと合わせて
-  Alt の代わりになるので取り消しには使わない）。
-- アカウントの行・中間の階層・メールを置けないもの・今のメールボックスは選べない（Enter でエコー行に理由を出し、
-  ポップアップは閉じない）。今のメールボックスは「（今のメールボックス）」を付けて残す。最初は選べる最初の行を選ぶ。
-- 印が複数ならミニバッファの頭に「N 通の移動先」。ほかのアカウントは出さない（Core がアカウントをまたぐ移動を扱わない）。
-- popupmenu の行は 1 行 1 色（ge の popupmenu は行の中の色分けができない）なので、太字・薄い色の区別はできず、
-  記号と文字（▾、「（今のメールボックス）」）で表す。テストでは `ui.Pick`（`leaftest.Picker`）を差し替える。
+- The filter matches like the mailbox window (contained in the path "parent/child", case-insensitive, Japanese too). When
+  filtered, matches are listed by path (`Work/Customers`). The cursor is at the end of the minibuffer input (characters being
+  composed by an IME appear there).
+- ↑↓ C-n C-p PgUp PgDn are ge's popupmenu keys; Enter decides; C-g cancels (in ge, ESC combines with the next key as Alt, so it
+  is not used for cancel).
+- Account rows, intermediate levels, mailboxes that cannot hold mail and the current mailbox cannot be chosen (Enter shows the
+  reason on the echo line and keeps the popup open). The current mailbox stays with "(current mailbox)". At first the first
+  selectable row is selected.
+- With several marks, the minibuffer starts with "Move destination for N messages". Other accounts are not shown (Core does not
+  move between accounts).
+- Each popupmenu row has a single color (ge's popupmenu cannot color within a row), so bold and dim cannot be distinguished;
+  symbols and words (▾, "(current mailbox)") are used instead. Tests replace `ui.Pick` (`leaftest.Picker`).
 
-検索結果を出している間は、モード行の頭が `[検索結果 b で解除]` になる。解除は b のほか、検索で何も
-入れずに Enter（プロンプトに「空で検索結果を解除」と出る）、メールボックスの窓でメールボックスを選び直すことでもできる。
+While search results are shown, the mode line starts with `[Search results, b leaves]`. Besides b, the search is left by
+pressing Enter with nothing typed in the search (the prompt says empty leaves the results), or by choosing a mailbox again in
+the mailbox window.
 
-一覧の列：`N` 未読・`r` 返信済み、`!` フラグ、`@` 添付（HTML の本文に埋め込まれた画像だけなら付けない）、
-`H` HTML だけ・`h` HTML とテキストの両方（テキストだけなら空白）、`D` 削除済み・`d` 下書き、
-それが無ければ `J`・`?` 迷惑メールのフィルタの判定（迷惑・不明。[spam.md](spam.md)）。
-PageSize（100 通）ずつ読み、末尾に近づくと続きを読む。
+List columns: `N` unread / `r` answered, `!` flagged, `@` attachment (not set for images embedded in
+the HTML body only), `H` HTML only / `h` both HTML and text (blank for text only), `D` deleted / `d` draft, or else
+`J` / `?` the verdict of the spam filter (junk / unsure; [spam.md](spam.md)).
+Messages are loaded PageSize (100) at a time, and more are loaded when nearing the end.
 
-絞り込みはメールボックスの窓と同じ**フィルター行**に入力する（f で入る）。一覧の行数とページ送りはフィルター行の
-分だけ減る。モード行にはソート・位置・印などに加えて `(3/7)`（合ったメール／読み込んだメール）を出す。
-サーバー検索（s・S）の文字はミニバッファで入力するので、フィルター行とは別。検索結果を出すと絞り込みと印は解除する。
+The filter is typed into the same **filter row** as the mailbox window (entered with f). List rows and paging shrink by the
+filter row. The mode line shows `(3/7)` (matched / loaded) besides sorting, position, marks etc. Server search text (s, S) is
+typed in the minibuffer, separate from the filter row. Showing search results clears the filter and the marks.
 
-### 本文・作成の窓と editorleaf
+### Message and compose windows and editorleaf
 
-本文と作成の窓は ge の editorleaf を包んだもの（`internal/mailedit.Pane` が `*editorleaf.Editorleaf` を
-埋め込む）。表示・移動・検索（C-s）・範囲選択とコピー（C-SPC、M-w）・URL を開く・折り返しなど、ge の
-editorleaf のキーがそのまま使え、その後にメール用のキーを割り当てる（同じキーはメール用が勝つ）。
-ge には何も足していない。
+The message and compose windows wrap ge's editorleaf (`internal/mailedit.Pane` embeds `*editorleaf.Editorleaf`). Display,
+movement, search (C-s), selection and copy (C-SPC, M-w), opening URLs, wrapping and other editorleaf keys of ge work as they are,
+and the mail keys are bound on top (the mail key wins on a conflict). Nothing is added to ge.
 
-- 表示するファイルは状態ディレクトリにだけ置く。本文は `preview/<pid>-<窓>/<番号>/<件名>.txt`（0444、
-  メールを替えるたびに作り直し、前のものと窓を閉じたときは消す。12 時間より古い他のプロセスのものは
-  消す）。作成中は `compose/<種類>-<日時>-<乱数>.eml`（0600）と同じ名前の `.json`（0600）。
-- 作成の窓で保存すると、ge は保存の前にバックアップ（`<path>.~日時-番号~`）を作る。下書きのバッファには
-  保存の通知（`EditBuffer.AddSaveListener`）を付け、保存のたびにそのバックアップを消す。
-- 作成の窓の開き方：一覧で下書きを選ぶ・返信（M-r など）・新規（M-n、mail-new）のどれも、作成の窓が無ければ
-  **本文の窓を作成の窓に入れ替える**（`(*Tree).SelectLeaf`。新しく分割しない）。送って Sent に保存したら、
-  またはやめたら（C-c C-k）本文の窓に戻し、入れ替える前のメールを表示する。入れ替えた作成の窓があるときに
-  一覧でメールを選ぶと、変えていなければ（Drafts に保存した後に変えていない場合も）本文の窓に戻して表示する。
-  書きかけなら作成のままにして「書きかけのメールがあるので…」とエコー行に出す。作成中の窓があって本文の窓も
-  無いときだけ、これまでどおり窓を分割して新しい作成の窓を開く。
-- ファイルの拡張子は `.eml`（本文の窓も）。gemail は言語モード **Mail**（`leaf/mailmode`）を `lang.Modes` と
-  editorleaf の `syntax` に登録し（ge は変えない）、ヘッダ名・アドレス・件名・引用（`>` の深さで 3 色）・
-  署名（`-- ` の行から、次の引用まで）・本文の窓の区切りの行を色分けする。色は `theme.CodeColors` の `mail.header`・
-  `mail.address`・`mail.subject`・`mail.quote1`〜`3`・`mail.signature`・`mail.separator` があればそれを使う。
-- 作成の窓を閉じても、下書きのバッファは ge のバッファの一覧に残る（C-x b で戻れる。ge の終了確認でも
-  聞かれる）。普通の editorleaf の窓に開いた下書きにも ESC x `mail-send` などが使える（作成の窓で開き直して行う）。
+- Files shown are placed only in the state directory. The message is `preview/<pid>-<window>/<number>/<subject>.txt` (0444,
+  recreated for every message; the previous one is deleted, and so is everything when the window closes; leftovers of other
+  processes older than 12 hours are deleted). Drafts being written are `compose/<kind>-<date>-<random>.eml` (0600) with a `.json`
+  of the same name (0600).
+- When saving in the compose window, ge makes a backup (`<path>.~date-number~`) first. The draft buffer has a save listener
+  (`EditBuffer.AddSaveListener`) that deletes that backup after every save.
+- How the compose window opens: choosing a draft in the list, replying (M-r …) and new (M-n, mail-new) all **replace the message
+  window with the compose window** if there is no compose window (`(*Tree).SelectLeaf`; no new split). After sending and saving
+  to Sent, or after discarding (C-c C-k), it goes back to the message window and shows the message shown before. With a
+  replacing compose window present, choosing a message in the list goes back to the message window if the draft is unchanged
+  (also when it is unchanged since being saved to Drafts). If it is unfinished, it stays in compose and the echo line says a
+  message is being written. Only when there is a compose window and no message window does it split and open a new compose
+  window, as before.
+- The file extension is `.eml` (for the message window too). gemail registers the language mode **Mail** (`leaf/mailmode`) in
+  `lang.Modes` and editorleaf's `syntax` (ge is not changed), coloring header names, addresses, subject, quotes (3 colors by `>`
+  depth), signature (from the `-- ` line to the next quote) and the separator lines of the message window. Colors come from `mail.header`,
+  `mail.address`, `mail.subject`, `mail.quote1`–`3`, `mail.signature` and `mail.separator` of `theme.CodeColors` if present.
+- Closing the compose window leaves the draft buffer in ge's buffer list (C-x b returns to it; ge's quit confirmation asks about
+  it). ESC x `mail-send` etc. also work on a draft opened in an ordinary editorleaf window (it is reopened in a compose window first).
 
-### 本文（mailpreviewleaf）
+### Message (mailpreviewleaf)
 
-読み取り専用のバッファ。ヘッダ（From・To・Cc・Bcc・Date・Subject、フラグ・返信済みの印）、空行または
-`-- HTML をテキストにして表示 --` などの区切り、本文、末尾に添付の一覧。モード行のファイル名は件名。
+A read-only buffer: headers (From, To, Cc, Bcc, Date, Subject, flag and answered marks), an empty line or a separator such as
+`-- HTML shown as text --`, the body, and the attachment list at the end. The mode line's file name is the subject.
 
-| キー | 動作 |
+| Key | Action |
 |---|---|
-| ge の editorleaf のキー | 移動・スクロール（C-v、PgDn など）・検索・範囲選択とコピー（M-w）・URL を開く |
-| Space | 半画面送る |
-| M-h / M-t | ヘッダをすべて表示 / HTML のテキスト化と text/plain の切り替え |
-| C-c C-s | 添付を保存（カーソルが添付の行ならそれ。行の外なら番号を聞き、空のまま Enter ならメール全体を .eml。添付が無ければメール全体を .eml。保存先は ge の C-x C-f と同じ選び方、ディレクトリなら元の名前、上書きは確認） |
-| ESC x `mail-save-eml` | メール全体の原文を .eml に保存（添付の有無によらずすぐ保存先を聞く。既定の名前は件名から、0600、上限なしで全体を読む）。原文のバッファ `*原文: 件名*` で ESC x `mail-save-eml` するとそのメール |
-| C-c C-o | カーソルの行の添付を開く。本文の HTML のパートなら外部のブラウザで開く（下の「HTML のパート」）。添付は状態ディレクトリの `open/<乱数>/` に 0600 で取り出して xdg-open に渡す（実行できるファイルかもしれなければ確認）。添付の行でなければ ge と同じく URL を開く |
-| C-c C-u / ! C-c C-t / Delete C-c C-d | 未読に戻す / フラグの切り替え / 削除 |
-| C-_（C-/） | メールの移動を元に戻す（一覧の窓の z と同じ。この窓で削除したメールも戻る） |
-| M-r / M-a / M-f C-c C-f / M-n | 返信・全員に返信・転送・新規（一覧の窓と同じキー） |
-| C-c C-b | 差出人・宛先をアドレス帳に登録（下の「アドレス帳」。一覧の窓でも C-c C-b） |
-| C-c C-v | 原文（受信したままの RFC 5322）をメモリ上の読み取り専用のバッファ `*原文: 件名*` に出す（ファイルは作らない）。先頭から `[ui] raw_limit`（既定 1 MiB）まで。UTF-8 でないバイトは `\xNN`、8 行以上続く base64 は「[base64 N 行・大きさ 省略]」の 1 行にまとめる。ESC x `mail-raw-full` なら上限なし・まとめない |
-| C-c C-l | 上限で省いた本文も全部読み込む（ESC x `mail-load-all`） |
-| M-u / M-p | ge のマークの一覧 / ge のクイックオープン（本文の窓では割り当てない） |
+| ge's editorleaf keys | movement, scrolling (C-v, PgDn …), search, selection and copy (M-w), opening URLs |
+| Space | half page down |
+| M-h / M-t | show all headers / toggle between HTML-as-text and text/plain |
+| C-c C-s | save an attachment (the one on the cursor line; elsewhere it asks for a number, and Enter with nothing saves the whole message as .eml; without attachments, the whole message as .eml. The destination is chosen as with ge's C-x C-f; a directory keeps the original name; overwriting is confirmed) |
+| ESC x `mail-save-eml` | save the whole raw message as .eml (asks for the destination at once, with or without attachments; default name from the subject, 0600, reads all without a limit). In the raw buffer `*原文: subject*`, ESC x `mail-save-eml` saves that message |
+| C-c C-o | open the attachment on the cursor line; an HTML part of the body opens in the external browser (see "HTML parts" below). Attachments are extracted to `open/<random>/` in the state directory as 0600 and passed to xdg-open (confirmation if it may be executable). Off an attachment line, opens a URL as in ge |
+| C-c C-u / ! C-c C-t / Delete C-c C-d | mark unread / toggle flag / delete |
+| C-_ (C-/) | undo moving messages (same as z in the list window; also brings back a message deleted here) |
+| M-r / M-a / M-f C-c C-f / M-n | reply, reply all, forward, new (same keys as the list window) |
+| C-c C-b | add the sender and recipients to the address book ("Address book" below; C-c C-b in the list window too) |
+| C-c C-v | show the raw message (RFC 5322 as received) in a read-only in-memory buffer `*原文: subject*` (no file). From the start up to `[ui] raw_limit` (default 1 MiB). Non-UTF-8 bytes appear as `\xNN`; base64 runs of 8 lines or more are collapsed into one line "[base64 N lines, size left out]". ESC x `mail-raw-full` has no limit and no collapsing |
+| C-c C-l | load the whole body even beyond the limit (ESC x `mail-load-all`) |
+| M-u / M-p | ge's mark list / ge's quick open (not bound in the message window) |
 
-HTML のパート：本文の text/html は、添付の後に `[3] message.html (12K) text/html` のように一覧に出す（メールに名前が
-あればその名前、無ければ `message.html`・`message-2.html`。`Message.BodyParts`）。本文として表示していない text/plain
-（HTML の後に付いたフッターなど）も `message.txt` として出す。どちらも転送の添付には入れない。
-- C-c C-s は添付と同じ保存で、転送符号化を外しただけの元のデータを書く（文字コードも変えない）。
-- C-c C-o は、表示用に作り直した HTML（`mailcore/htmlsafe`）と `cid:` の画像を `open/<乱数>/` に `message.html`・
-  `image-1.png` … の名前で書き、xdg-open に渡す（システムの既定のブラウザ）。`cid:` は HTML に近い
-  `multipart/related` から探す（`Message.PartByCID`）。12 時間より古いものは次に開くときに消す。
-- 表示用の HTML では、スクリプト・iframe・フォームの送り先・meta refresh・外部とローカルの参照などを取り除いた上で、
-  Content-Security-Policy で通信をすべて止める。外部の画像は出ない。リンクは押せば開く（http・https・mailto だけ）。
-- 16 MiB を超える HTML はブラウザで開かない（保存はできる）。
-- `Content-Disposition: attachment` の HTML は通常の添付なので、作り直さずにそのまま xdg-open に渡す。
+HTML parts: the text/html of the body is listed after the attachments, as in `[3] message.html (12K) text/html` (with the name
+given in the mail, otherwise `message.html`, `message-2.html`; `Message.BodyParts`). A text/plain part that is not the one shown
+as the body (such as a footer after the HTML) is listed too, as `message.txt`. Neither is attached when forwarding.
+- C-c C-s saves it like an attachment: the original data with only the transfer encoding removed (the charset is not changed).
+- C-c C-o writes an HTML rebuilt for viewing (`mailcore/htmlsafe`) and its `cid:` images to `open/<random>/` as `message.html`,
+  `image-1.png` and so on, and passes it to xdg-open (the default browser of the system). `cid:` is looked up in the
+  `multipart/related` nearest to the HTML first (`Message.PartByCID`). Files older than 12 hours are deleted at the next opening.
+- The rebuilt HTML has scripts, iframes, form targets, meta refresh and remote and local references removed, and a
+  Content-Security-Policy forbids all network access. Remote images are not shown. Links open when clicked (http, https and
+  mailto only).
+- HTML larger than 16 MiB is not opened in the browser (it can be saved).
+- HTML with `Content-Disposition: attachment` is an ordinary attachment and is passed to xdg-open unchanged.
 
-巨大なメール：本文は先頭から `[ui] body_limit`（既定 1 MiB）まで出し、最後に「――― 残り 4.2M を省きました
-（C-c C-l で全部読み込む）―――」と出す。HTML は `[ui] html_limit`（既定 2 MiB）を超えたら先頭だけテキストにする。
-上限は "1MiB"・"512KiB"・バイト数で書き、読めない値は設定の誤り。サーバーからも上限＋64 KiB（転送符号化の
-ままの大きさに直した分）だけを読む（`Core.TextPrefix`・`Core.OpenRawPrefix` → Backend が `mailcore.PartialFetcher`
-なら `BODY.PEEK[section]<0.N>`）。C-c C-l と `mail-raw-full`、.eml の保存は全体を読む。IMAP Provider は
-メール全体（`BODY[]<o.n>`）の範囲指定ならファイルも先頭だけ読む（パートの範囲指定は構造を見るので全体を読む）。
+Huge messages: the body is shown from the start up to `[ui] body_limit` (default 1 MiB), ending with "--- 4.2M more left out
+(C-c C-l loads it all) ---". HTML beyond `[ui] html_limit` (default 2 MiB) has only its beginning converted to text.
+Limits are written as "1MiB", "512KiB" or bytes; unreadable values are configuration errors. Only the limit + 64 KiB (adjusted to
+the size with transfer encoding) is read from the server too (`Core.TextPrefix`, `Core.OpenRawPrefix` → `BODY.PEEK[section]<0.N>`
+when the Backend is a `mailcore.PartialFetcher`). C-c C-l, `mail-raw-full` and saving .eml read everything. The IMAP Provider
+reads only the beginning of the file for a range of the whole message (`BODY[]<o.n>`) (a range of a part needs the structure,
+so the whole file is read).
 
-キーの統一（2026-12-21）：未読は M-u から C-c C-u に移し、M-u を ge のマークの一覧に返した。一覧の窓と同じ
-M-f 転送・M-n 新規・! フラグを足し、C-c C-d でも削除できる（ge は M-f を使っていない。本文は読み取り専用なので
-! は文字として入らない）。M-w（コピー）は ge のまま。ESC x `mail-preview-refresh` で取り直す。一覧で Enter を押して開くと既読にする（カーソルが当たっただけでは付けない。Core 経由で
-`\Seen`）。text/html は script・style・画像を除いてテキストにし、リンクは `文字 <URL>`、画像は `[画像: alt]` で示す。
-外部の画像やスクリプトは読まない。C-x k では本文のバッファを閉じない（窓を閉じるのは C-x 0）。
+Key unification (2026-12-21): unread moved from M-u to C-c C-u, returning M-u to ge's mark list. M-f forward, M-n new and !
+flag, as in the list window, were added, and C-c C-d also deletes (ge does not use M-f; the message is read-only, so ! is not
+inserted as a character). M-w (copy) stays ge's. ESC x `mail-preview-refresh` fetches again. Opening with Enter in the list
+marks the message read (`\Seen` through Core); the cursor alone does not. text/html is converted to text without script, style and images; links appear as `text <URL>` and
+images as `[画像: alt]`. External images and scripts are never loaded. C-x k does not close the message buffer (C-x 0 closes
+the window).
 
-キーの変更（2026-12-27）：ge が M-o（同じ種類の窓の切り替え）・M-s（Explorer の検索）・M-b（Explorer の切り替え）を
-どの窓より先に受け取るようになったので、添付を開くのを M-o から C-c C-o（ge の「URL を開く」と同じ）に、保存を M-s から
-C-c C-s（.eml の保存だけだったキーと兼ねる）に移した。作成の窓も同じ。1 行の入力欄の単語の移動は M-b・M-f から、ge と
-同じ S-Left・S-Right にした。ge とのキーの衝突は `cmd/gemail/check-keys.sh` で確かめる。
+Key change (2026-12-27): ge now takes M-o (next window of the same type), M-s (Explorer search) and M-b (Explorer toggle)
+before any window, so opening an attachment moved from M-o to C-c C-o (the same key as ge's "open URL") and saving from M-s to
+C-c C-s (shared with saving as .eml, which it did alone before); the compose window likewise. Word movement in one-line prompts
+moved from M-b and M-f to S-Left and S-Right, as in ge. `cmd/gemail/check-keys.sh` checks for key conflicts with ge.
 
-**画像の埋め込み表示**（Kitty graphics の使える端末だけ。ge の `gecore/graphics` が起動時に調べる）：
-- 添付の画像（png・jpeg・gif・webp）と、HTML の `<img src="cid:…">` が指す画像を、状態ディレクトリの
-  `images/<乱数>/`（0700）に `番号-名前`（0600）で取り出し、本文に画像の行
-  `[画像: 名前](/…/images/…/1-名前.png)` を書く。言語モード Mail に editorleaf の `embed` の検出器を登録して
-  あり（`mailmode.DetectImage`）、editorleaf がその行を画像として表示する（大きさの変更などは ge の
-  editorleaf の画像の操作のまま）。検出器は `images/` の下を指す行だけを画像にする（作成の窓に同じ形を書いても
-  画像にはならない）。
-- cid の画像は HTML の中のその位置に、その他の画像は添付の一覧のその行の下に出す（cid で出したものは一覧では
-  名前だけ）。画像の行の上でも C-c C-s・C-c C-o はその添付に効く。
-- 取り出した画像は別のメールにしたとき・窓を閉じたときに消す。12 時間より古い残り（落ちたときなど）は次に
-  取り出すときに消す。
-- 20 MiB を超えるもの・画素が多すぎるもの（editorleaf の上限 `embed.MaxPixels`）・画像として読めないものは
-  取り出さず（取り出しかけたら消す）、添付の行に「(画像を表示できません: 理由)」と出す。1 通で 30 枚まで。
-- 外部の URL の画像（`http:` など）と引用（blockquote）の中の画像は、これまでどおり `[画像: alt]`。
-- 使えない端末（`GE_GRAPHICS=off` を含む）では何も取り出さず、端末にも何も送らない。表示はこれまでどおり
-  `[画像: alt]` と添付の一覧。
+**Embedded images** (only on terminals with Kitty graphics; ge's `gecore/graphics` checks at startup):
+- Attached images (png, jpeg, gif, webp) and images referenced by HTML `<img src="cid:…">` are extracted to `images/<random>/`
+  (0700) in the state directory as `number-name` (0600), and an image line `[画像: name](/…/images/…/1-name.png)` is written into
+  the body. An `embed` detector of editorleaf is registered for the language mode Mail (`mailmode.DetectImage`), and editorleaf
+  shows that line as an image (resizing etc. use ge's editorleaf image operations). The detector treats only lines pointing under
+  `images/` as images (writing the same form in a compose window does not make an image).
+- cid images appear at their position in the HTML; other images below their line in the attachment list (images shown through
+  cid appear only by name in the list). C-c C-s and C-c C-o on an image line act on that attachment.
+- Extracted images are deleted when another message is shown or the window closes. Leftovers older than 12 hours (after a
+  crash etc.) are deleted at the next extraction.
+- Images over 20 MiB, with too many pixels (editorleaf's limit `embed.MaxPixels`) or not readable as images are not extracted
+  (partially extracted files are deleted), and the attachment line says "(cannot show the image: reason)". At most 30 per message.
+- Images from external URLs (`http:` …) and images inside quotes (blockquote) stay `[画像: alt]` as before.
+- On terminals without it (including `GE_GRAPHICS=off`), nothing is extracted and nothing is sent to the terminal. The display
+  is `[画像: alt]` and the attachment list as before.
 
-### 作成（mailcomposeleaf）
+### Compose (mailcomposeleaf)
 
-下書きは次のようなテキスト。ヘッダの名前は大文字・小文字を区別せず、空白で始まる行は前のヘッダの続き。
-書けるヘッダは From・To・Cc・Bcc・Reply-To・Subject・Importance（`high`・`normal`・`low`）・Disposition-Notification-To（開封通知の
-送り先。1 つだけ）・Attach（1 行に 1 つ、行を消せば添付が外れる）。
+A draft is text like the following. Header names are case-insensitive, and lines starting with whitespace continue the
+previous header. Headers you can write: From, To, Cc, Bcc, Reply-To, Subject, Importance (`high`, `normal`, `low`),
+Disposition-Notification-To (where read receipts go; one address) and Attach (one per line; deleting the line removes the attachment).
 
 ```
-From: 山田 太郎 <me@example.jp>
-To: 佐藤 <sato@example.jp>, kato@example.jp
+From: Taro Yamada <me@example.jp>
+To: Sato <sato@example.jp>, kato@example.jp
 Cc:
 Bcc:
-Subject: 見積もりの件
-Attach: ~/doc/見積書.pdf
+Subject: About the quotation
+Attach: ~/doc/quotation.pdf
 
-本文
+Body
 ```
 
-返信元・`In-Reply-To`・`References`・保存した下書きの ID・転送の添付の元の名前は、テキストを汚さないよう
-`.json` に持つ。From をほかのアカウントのアドレスにすると、そのアカウントで送る（SMTP のサーバーと認証、
-送信済みと下書きの保存先もそのアカウントのもの。どれにも合わなければ元のアカウントで、その From で送る）。
-アカウントは、送信・保存のたびに今の設定と From のアドレスから決める（大文字・小文字は区別しない）。
+The source of a reply, `In-Reply-To`, `References`, the ID of the saved draft and the original names of forwarded attachments
+are kept in the `.json` so as not to clutter the text. If From is set to the address of another account, it is sent from that
+account: its SMTP server and login, and its Sent and Drafts mailboxes (if it matches none, it is sent from the original account
+with that From). The account is decided from the current settings and the From address (case-insensitive) at each send and save.
 
-| キー | 動作 |
+| Key | Action |
 |---|---|
-| ge の editorleaf のキー | 編集（ge と同じ） |
-| C-c C-c | 送信（確認。保存していなければファイルに保存してから。送信ジョブの状態をエコー行に出す。返信・転送元に `\Answered` / `$Forwarded`） |
-| C-x C-s | ファイルに保存し、Drafts にも保存（Drafts に APPEND、前の下書きは消す） |
-| C-c C-a | ファイルを添付（ge の C-x C-f と同じ選び方。`Attach:` の行をヘッダの最後に足し、続けて選べる。C-g で終わる） |
-| C-c C-o | カーソルが `Attach:` の行なら、そのファイルを開く（xdg-open。実行できるファイルかもしれなければ確かめる）。ほかの行では ge と同じく URL を開く |
-| C-c C-s | カーソルが `Attach:` の行なら、そのファイルを別の場所に写す（保存先は C-x C-f と同じ選び方。あれば上書きを確かめる） |
-| C-c C-k | 破棄（確認。下書きのファイルと、保存した下書きも消す。窓が他にもあれば窓を閉じる） |
-| C-c Tab / F3 | 宛先の補完（To・Cc・Bcc・Reply-To の行でアドレス帳の候補、From の行でアカウントのアドレス。下の「宛先の補完」。ほかの所では ge の LSP の補完） |
-| C-c C-r | アドレス帳のグループ（タグ）の全員を宛先に足す（下の「アドレス帳」） |
-| C-c C-w | 署名を選んで入れる・入れ替える・外す（下の「自動で入れるものと署名」） |
+| ge's editorleaf keys | editing (as in ge) |
+| C-c C-c | send (confirmation; saves to the file first if unsaved; the job state is shown on the echo line; `\Answered` / `$Forwarded` on the source) |
+| C-x C-s | save to the file and to Drafts (APPEND to Drafts, the previous draft is deleted) |
+| C-c C-a | attach a file (chosen as with ge's C-x C-f; adds an `Attach:` line at the end of the headers; you can keep choosing; C-g ends) |
+| C-c C-o | on an `Attach:` line, open that file (xdg-open; confirmation if it may be executable). Elsewhere opens a URL as in ge |
+| C-c C-s | on an `Attach:` line, copy that file to another place (destination chosen as with C-x C-f; overwriting is confirmed) |
+| C-c C-k | discard (confirmation; deletes the draft file and the saved draft; closes the window if there are others) |
+| C-c Tab / F3 | address completion (address book candidates on To, Cc, Bcc and Reply-To lines, account addresses on the From line; "Address completion" below; ge's LSP completion elsewhere) |
+| C-c C-r | add every member of an address book group (tag) to the recipients ("Address book" below) |
+| C-c C-w | choose a signature to insert, replace or remove ("Automatic values and signatures" below) |
 
-ファイルを選ぶミニバッファ（添付・添付の保存先。本文の窓の C-c C-s も同じ）は ge の C-x C-f と同じ操作：
-打ったパスのディレクトリの中身を popupmenu に出し、打った名前で絞り込む（始まるもの、次に含むもの。
-大文字・小文字は区別しない。ディレクトリは `/` 付き。`.` で始まるものは名前を `.` で始めたときだけ）。
-↑↓・C-n・C-p で選び、Tab で補完（ディレクトリなら中に入る）、Enter で選んだ候補に進むか、打ったファイルに
-決める。Alt+Enter は候補があっても打ったパスで決める。`~` はホーム。添付は前に添付したディレクトリ（初めは
-gemail を起動したディレクトリ）から、保存は前に保存したディレクトリ（初めは `~/Downloads`、無ければホーム）
-から始まる。保存先に `/` で終わるディレクトリを決めると元の名前で入れる。ge の C-x C-f は ge の main
-パッケージにあって gemail から使えないので、同じ部品（editorleaf のミニバッファと gecore の popupmenu）で
-作っている。`Attach:` にはパスか `file://` の URL を書ける。
+The minibuffer for choosing files (attachments, attachment destinations; also C-c C-s of the message window) works like ge's C-x
+C-f: the contents of the typed path's directory appear in a popupmenu, filtered by the typed name (names starting with it, then
+containing it; case-insensitive; directories end with `/`; names starting with `.` only when you type `.`). ↑↓, C-n, C-p choose,
+Tab completes (entering a directory), Enter goes to the chosen candidate or decides the typed file. Alt+Enter decides the typed
+path even when there are candidates. `~` is home. Attaching starts in the directory of the previous attachment (at first the
+directory gemail was started in); saving starts in the previous save directory (at first `~/Downloads`, otherwise home).
+Choosing a directory ending with `/` as the destination keeps the original name. ge's C-x C-f is in ge's main package and cannot
+be used from gemail, so it is built from the same parts (editorleaf's minibuffer and gecore's popupmenu). `Attach:` accepts a
+path or a `file://` URL.
 
-送信の確認（ミニバッファで y/n）は「N 件の宛先に送信しますか?（To: … / Cc: … / Bcc: …）」の後に【注意】として
-次を出す（欄ごとに 3 件を超えると「他 N 件」）：差出人が見本のアドレス（例示用のドメイン）、差出人がどのアカウントにも無いアドレス（送るのに使うアカウントも示す）、件名なし、本文（引用と署名を除く）に「添付」「attach」「同封」と
-あるのに添付が無い、From と違うドメインの宛先（サブドメインは同じとみなす）、重複するアドレス（大文字・小文字を
-区別しない。最初の 1 つを残して除き、除いたものを示す）。
+The send confirmation (y/n in the minibuffer) is "Send to N recipients? (To: … / Cc: … / Bcc: …)", followed by warnings (more than
+3 per field become "N more"): a sender with a sample address (example domain), a sender that is not the address of any account (with the account it is sent
+through), no subject, the body (without quotes and
+signature) mentions an attachment (添付, attach, 同封) but there is none, recipients with a domain different from From
+(subdomains count as the same), duplicate addresses (case-insensitive; the first is kept, the others removed and shown).
 
-窓の幅に収まらない y/n の問い（送信の確認、送り直し、アドレス帳への登録・作成・削除、メールボックスの削除、ファイルの
-上書き、実行できるかもしれないファイルを開く、振り分け）は、ミニバッファに件数などの短い問い（例「`4 件に送りますか?（注意 2）`」）
-だけを出し、その下のポップアップに「はい」「いいえ」と内訳（宛先の全部、注意の全部、パスなど。長い行は折り返す）を出す。
-`y`・`n` を打つか「はい」「いいえ」を選んで Enter、C-g は いいえ。収まる問いは今までどおり 1 行の y/n。
+A y/n question that does not fit the window (send, resend, adding / creating / deleting contacts, deleting a mailbox,
+overwriting a file, opening a possibly executable file, sorting) shows only a short question in the minibuffer (e.g.
+`Send to 4? (2 warnings)`), with Yes, No and the details (every recipient, every warning, the path …; long lines wrapped)
+in a popup below it. Type `y` / `n` or choose Yes / No and press Enter; C-g is No. A question that fits stays a one-line y/n.
 
-ヘッダの誤り（知らないヘッダ、ヘッダの形でない行、宛先・差出人のアドレスの形、無い添付ファイル、
-宛先なし）は、送信・保存のときにその行へカーソルを移し、理由をエコー行に出す（下書きの保存では宛先の
-形は確かめない）。送ったらファイルを消し、バッファを読み取り専用にする（表示は残る）。
+Header errors (unknown headers, lines not shaped like headers, malformed recipient or sender addresses, missing attachment
+files, no recipients) move the cursor to that line when sending or saving, and the reason is shown on the echo line (saving a
+draft does not check the shape of recipients). After sending, the file is deleted and the buffer becomes read-only (the display stays).
 
-返信・転送の差出人は、元のメールの To・Cc・Bcc にアカウントのアドレスがあればそのアカウント、無ければメールの
-あるアカウント。複数あれば、メールのあるアカウントのアドレスを優先し、それが無ければ To・Cc・Bcc の順で最初のもの。
-メールのあるアカウントから自分が送ったメール（送信済みなど）への返信・転送は、そのアカウントのまま。
+The sender of a reply or forward is the account whose address is in To, Cc or Bcc of the original message; if there is none, the
+account the message is in. If there are several, the account the message is in wins, then the first one in the order To, Cc,
+Bcc. Replies to and forwards of a message you sent from the account it is in (Sent, for example) stay with that account.
 
-CC・BCC を付けて送ったメールは、送信済みの写しに Cc と Bcc が残り、本文の窓に出る。Bcc は写しにだけ書き、相手に送る
-メールには入れない。送信済みのメールから返信・全員に返信・転送しても、Bcc の宛先は下書きに入らない。ただし原文の表示と
-.eml での保存には Bcc も入るので、その .eml を人に渡すと Bcc の宛先が見える。
+Mail sent with Cc and Bcc keeps both in the copy in Sent, and the message window shows them. Bcc is written only to that copy,
+never to the message sent to the recipients. Replying (to all) to or forwarding a message in Sent does not put the Bcc
+recipients in the draft. The raw view and saving as .eml do include Bcc, so anyone given that .eml can see them.
 
-返信は `Re:`、Reply-To または From へ、全員に返信は自分を除いて Cc へ、`In-Reply-To` と `References` を付け、
-「2006/01/02 15:04 名前 さんは書きました:」と `> ` で引用する。転送は `Fwd:` とヘッダの一覧、添付を引き継ぐ。
-保存していない変更は、窓を閉じるときに Drafts へ保存する。送信の再試行は ESC-x `mail-send-retry` / `mail-send-force`。
-再試行の前に「送り直しますか?（今の設定の SMTP host:port で送ります。差出人は作ったときの … のままです）」と
-確かめる（送る先は読み直した後の今の設定のサーバー、差出人とエンベロープの送信元はジョブを作ったときのまま。
-差出人が見本のアドレスなら、新しく作って送るよう【注意】を出す）。送信済みへの保存だけの再試行は確かめない。
+A reply gets `Re:`, goes to Reply-To or From (reply all adds everyone but yourself to Cc), gets `In-Reply-To` and `References`,
+and quotes with a heading such as "On 2006-01-02 15:04, Name wrote:" and `> `. A forward gets `Fwd:`, a list of the headers, and
+the attachments. Unsaved changes are saved to Drafts when the window is closed. Retrying a send is ESC-x `mail-send-retry` /
+`mail-send-force`. Before a retry it asks "Resend? (sent via SMTP host:port from the current settings; the sender stays … as
+written)" (the server is the one of the current settings after reload; the sender and the envelope sender stay as when the job
+was made; if the sender is a sample address, a warning says to write the message again). Retrying only the save to Sent is not confirmed.
 
-送信の失敗（failed）・届いたか分からない（unknown）・送信済みへの保存の失敗（save_failed）の文には、
-アカウント（ID と表示名）、SMTP サーバー（host:port）、段階（接続・TLS・STARTTLS・あいさつ（EHLO）・認証・
-MAIL FROM・RCPT TO・DATA・送信済みへの保存（IMAP））を入れる。エコー行、作成の窓のジョブの状態、`gemail.log`
-（`send <ジョブ>: failed: …`）に同じ文が出る。パスワードは出さない。文は UI の言語に従う（カタログの
-`smtp.stage.*`・`smtp.err.*`。サーバーからの詳しい理由は訳さない）。ジョブの記録には失敗したときの言語の文が残る。例：
+Messages for a failed send (failed), unknown delivery (unknown) and a failed save to Sent (save_failed) include the account (ID
+and display name), the SMTP server (host:port) and the stage (connect, TLS, STARTTLS, greeting (EHLO), authentication, MAIL FROM,
+RCPT TO, DATA, saving to Sent (IMAP)). The same text appears on the echo line, in the job state of the compose window and in
+`gemail.log` (`send <job>: failed: …`). Passwords never appear. The text follows the UI language (catalog `smtp.stage.*`, `smtp.err.*`; the detailed reason from the server is not translated). The job record keeps the text in the language used at the time of the failure. Examples in English:
 
 ```
-送信: アカウント home（自宅）、SMTP smtp.example.jp:587、接続 で失敗: dial tcp: lookup smtp.example.jp on 192.0.2.53:53: no such host
-送信: アカウント home（自宅）、SMTP 127.0.0.1:21026、認証 で失敗: SMTP error 535: Authentication failed
+Send: account home (Home), SMTP smtp.example.jp:587: failed at connecting: dial tcp: lookup smtp.example.jp on 192.0.2.53:53: no such host
+Send: account home (Home), SMTP 127.0.0.1:21026: failed at authentication: SMTP error 535: Authentication failed
 ```
-作業領域には下書きのファイルの場所を保存し、引数なしで起動し直すと開き直す。
 
-#### 自動で入れるものと署名
+The workspace stores the location of the draft file, and starting again without arguments reopens it.
 
-設定（[configuration.md](configuration.md) の 1.5・1.6）の Cc・Bcc・重要度・開封通知・署名は、新しいメール・返信・全員に返信・転送を
-作るときに下書きのテキストに書き込む。送信のときに黙って足すものは無いので、1 通ごとに直したり、行を消してやめたりできる。
+#### Automatic values and signatures
 
-- 宛先（To・Cc・Bcc）にもうあるアドレスは足さない。
-- 初めから入れる署名（`signature`）は、作成画面を開いたときに本文を書く所のすぐ下（返信・転送では引用・元のメールの前）に、
-  空行と区切りの `-- ` の行に続けて入れる。署名が `--` の行で始まっていれば、
-  区切りは重ねない。
-- **From を書き換えてアカウントが変わったら**、入れたままのものを新しいアカウントのものに替え、エコー行で知らせる（C-_ で戻せる）。
-  手で直した・消したものと、手で足したものは変えない。署名は、直してあるか、すぐ下の行に書き足してあるか、C-c C-w で選んだものなら変えない。
-  どのアカウントにも無いアドレスの間は、前のアカウントのもののまま。
-- Drafts から開いた下書きには何も足さず、From を書き換えても替えない（何を自動で入れたかの記録は、手元の下書きの `.json` にだけある）。
-- 署名のファイルが読めないときは、署名なしで下書きを作り、理由をエコー行に出す。
+The Cc, Bcc, importance, read receipt and signature of the configuration (1.5 and 1.6 of [configuration.md](configuration.md))
+are written into the draft text of new messages, replies, replies to all and forwards. Nothing is added silently on sending, so
+you can change them, or delete the line, for each message.
 
-C-c C-w（ESC x `mail-insert-signature`）は署名の一覧をポップアップに出す（打った文字で絞り込み、Enter で決める）。選んだ
-署名はカーソルの所に、前後に空行を空けて入れ、カーソルは書いていた行に残る。文は途中で切らず、その行の下（カーソルが行の頭なら上）に
-入れる。設定の署名がもう入っていれば外すので、署名は 1 つだけになる。カーソルがヘッダにあるか、入っている署名の中なら、その署名の場所で
-入れ替える（ヘッダにあって署名が無ければ、初めから入れる署名と同じ場所）。「（署名なし）」で外す。手で書いた署名には触れない。
+- An address already in To, Cc or Bcc is not added again.
+- The signature inserted from the start (`signature`) goes just below where you write when the window opens (before the quote or
+  the forwarded message), after an empty line and the separator line `-- `. If the signature itself starts with a `--` line, the separator is not doubled.
+- **When you change From to another account**, values still as inserted are switched to those of the new account, and the echo
+  line says so (C-_ undoes it). Values you changed, deleted or added yourself stay. The signature stays if you edited it, wrote
+  on the line right below it, or chose it with C-c C-w. While From is an address of no account, the previous account's values stay.
+- Nothing is added to a draft opened from Drafts, and changing From does not switch anything in it (the record of what was
+  inserted is only in the `.json` of the local draft).
+- If a signature file cannot be read, the draft is made without a signature and the reason is shown on the echo line.
 
-送るときのヘッダは次のとおり。
+C-c C-w (ESC x `mail-insert-signature`) lists the signatures in a popup (type to filter, Enter to choose). The chosen signature
+goes in at the cursor with an empty line before and after it, and the cursor stays on the line you were writing. A line is never
+split: the signature goes below it (above it if the cursor is at its start). A configured signature already in the body is
+removed, so there is only one. With the cursor in the headers or inside that signature, it is replaced in place (in the headers
+with no signature yet, the new one goes where the initial one would). "(no signature)" removes it. A signature you wrote by hand
+is not touched.
 
-| 作成画面 | 送るヘッダ |
+The headers sent:
+
+| Compose window | Headers sent |
 |---|---|
-| `Importance: high` | `Importance: high`・`Priority: urgent`・`X-Priority: 1` |
-| `Importance: normal` | `Importance: normal`・`Priority: normal`・`X-Priority: 3` |
-| `Importance: low` | `Importance: low`・`Priority: non-urgent`・`X-Priority: 5` |
-| `Disposition-Notification-To: アドレス` | 同じ |
+| `Importance: high` | `Importance: high`, `Priority: urgent`, `X-Priority: 1` |
+| `Importance: normal` | `Importance: normal`, `Priority: normal`, `X-Priority: 3` |
+| `Importance: low` | `Importance: low`, `Priority: non-urgent`, `X-Priority: 5` |
+| `Disposition-Notification-To: address` | the same |
 
-`Importance`・`Priority` は RFC 2156、`X-Priority` は標準ではないが広く読まれるもの（値の対応は [MS-OXCMAIL] 2.2.3.2.5）。
-`Disposition-Notification-To` は RFC 8098。開封通知を返すかどうかは相手しだいで、受け取ったメールの開封通知の要求に gemail は応えない。
+`Importance` and `Priority` are from RFC 2156; `X-Priority` is not a standard but is widely read (values as in [MS-OXCMAIL]
+2.2.3.2.5). `Disposition-Notification-To` is RFC 8098. Whether a receipt is returned is up to the recipient, and gemail does not
+answer receipt requests in mail you receive.
 
-### アドレス帳（addressbook）
+### Address book (addressbook)
 
-ローカルの vCard（4.0 で書く。3.0 も読める）。置き場所は accounts.toml の `[addressbook] path`（ディレクトリなら
-1 連絡先 1 ファイル `<UID>.vcf`、`.vcf` で終わるファイルならそれ 1 つに全員）。既定は
-`$XDG_DATA_HOME/gemail/contacts/`（`~/.local/share/gemail/contacts/`）。ファイルは 0600、ディレクトリは 0700、
-一時ファイルに書いて置き換える。知らないプロパティ（ADR・PHOTO など）は読んだまま書き戻す。サーバー
-（CardDAV など）との同期はしない。
+Local vCard (written as 4.0; 3.0 can be read). The location is `[addressbook] path` of accounts.toml (a directory holds one
+`<UID>.vcf` per contact; a file ending in `.vcf` holds everyone). The default is `$XDG_DATA_HOME/gemail/contacts/`
+(`~/.local/share/gemail/contacts/`). Files are 0600, directories 0700, written to a temporary file and replaced. Unknown
+properties (ADR, PHOTO …) are written back as read. There is no synchronization with servers (CardDAV etc.).
 
-- **グループはタグ**（vCard の `CATEGORIES`）。部署などの階層は `/` で区切る（`営業部/1課`）。`営業部` を選ぶと
-  `営業部/1課`・`営業部/2課` の人も含む。
-- **登録**：本文の窓で C-c C-b（ESC x `mail-contact-add`）。差出人・Reply-To・宛先・Cc のアドレスから選び
-  （2 つ以上なら Tab で補完、既定は差出人）、新しい連絡先なら名前（既定はメールの表示名）、続けてタグ
-  （`, ` 区切り、Tab で既存のタグを補完）を聞く。登録済みのアドレス（大文字・小文字を区別しない）ならタグを
-  足すだけ。
-- **宛先の補完**（案 A、`mailcomposeleaf/complete.go`）：ge の補完（editorleaf の LanguageService と ge の補完の一覧）を
-  使う。cmd/gemail の overlay が ge の `lspService` を `mailcomposeleaf.WrapLanguageService` で包み、下書き
-  （状態ディレクトリの `compose/*.eml`）の To・Cc・Bcc・Reply-To の行（続きの行を含む）でだけアドレス帳の候補を返す。
-  それ以外の所と、下書きでないバッファは ge の LSP にそのまま回す。候補は、書きかけ（前の「,」かヘッダの「:」の後から
-  カーソルまで）を名前・アドレス・組織・タグ・メモに含む連絡先のアドレス（1 人に複数あればそれぞれ）と、タグ
-  （`#営業部  グループ  3 人`。選ぶと、まだ無いメンバーを全員入れる）。同じヘッダにもうあるアドレスは出さない。
-  「,」「, 」「@」を打つと自動で出し（打ち続けると絞り込み、合うものが無くなれば閉じる）、C-c Tab と F3 で出せる
-  （候補が 1 つならそのまま入れる）。見た目と操作は ge の LSP 補完と同じ（↑↓ で選び Enter、C-g でやめる）。
-  ge が `lspService` の名前を変えたら overlay を直す。
-- **差出人の補完**：From の行では、アドレス帳でなくアカウントのアドレスを候補に出し、選ぶと差出人を置き換える
-  （カーソルは行のどこでもよい）。今の差出人は出さないので、アカウントが 2 つなら C-c Tab・F3 でもう一方に替わる。
-  書きかけなら、名前・アドレス・アカウントの表示名と ID に合うもの（無ければ全部）。「@」で自動で出すのは合うものだけ。
-- **送受信の履歴**（`leaf/internal/addrhist`）：送った宛先（送信を受け付けたとき）と、初めて読んだメールの差出人を
-  状態ディレクトリの `address-history.json`（0600）に、アドレスごとの名前・送った回数・受けた回数・最後に使った時刻で
-  記録する。1000 件を超えたら最後に使ったのが古いものから捨てる。宛先の補完では、アドレス帳の候補の後に、アドレス帳に
-  無い履歴を使った回数の多い順（同じなら新しい順）に `履歴  送 3・受 2` の形で出し、タグ（グループ）はその後。
-- **送信のときの登録**：送信を受け付けたら、To・Cc・Bcc のうちアドレス帳に無い宛先を数えて「アドレス帳に無い宛先が
-  2 件あります（新井 <arai@example.jp> など）。登録しますか？」と聞く。y ならタグを聞いて（Tab で補完、空でよい）全員を
-  登録する。聞かないようにするには `[addressbook] ask_on_send = false`。
-- **グループを宛先に**：作成の窓で C-c C-r（ESC x `mail-insert-group`）。タグを選ぶ（Tab で補完）と、その
-  タグの全員の優先アドレス（`PREF` が最も小さいもの）を、カーソルのある To・Cc・Bcc の行（それ以外なら To）
-  の最後に足す。既に To・Cc・Bcc にあるアドレスは足さない。一斉送信で互いのアドレスを見せないなら Bcc の行で使う。
-- **アドレス帳の窓**（`contactsleaf`）：ESC x `mail-contacts [絞り込み]`。メールボックス・一覧の窓と同じ見た目・
-  キーの窓を分割して開く（閉じるのは C-x 0）。列は 印・名前・アドレス（複数なら代表と `+件数`）・組織・タグ。
-  モード行に人数・絞り込みの件数・印の数・アドレス帳の場所。
+- **Groups are tags** (vCard `CATEGORIES`). Hierarchies such as departments are separated by `/` (`Sales/Team1`). Choosing
+  `Sales` includes the people of `Sales/Team1` and `Sales/Team2`.
+- **Adding**: C-c C-b in the message window (ESC x `mail-contact-add`). Choose from the addresses of the sender, Reply-To, To and Cc
+  (Tab completes when there are two or more; the default is the sender); for a new contact it asks for the name (default: the
+  display name in the message), then tags (separated by `, `; Tab completes existing tags). For an address already in the book
+  (case-insensitive), it only adds the tags.
+- **Address completion** (plan A, `mailcomposeleaf/complete.go`): uses ge's completion (editorleaf's LanguageService and ge's
+  completion list). The overlay of cmd/gemail wraps ge's `lspService` with `mailcomposeleaf.WrapLanguageService`, which returns
+  address book candidates only on the To, Cc, Bcc and Reply-To lines (including continuation lines) of drafts
+  (`compose/*.eml` in the state directory). Everywhere else, and in buffers that are not drafts, ge's LSP is used as is.
+  Candidates are the addresses (each one, if a person has several) of contacts whose name, address, organization, tags or note
+  contain the text being typed (from the previous "," or the header's ":" to the cursor), and tags (`#Sales  group  3 people`;
+  choosing one inserts all members not yet present). Addresses already in the same header are not offered. Typing ",", ", " or
+  "@" opens the list automatically (typing on filters it; it closes when nothing matches), and C-c Tab and F3 open it (a single
+  candidate is inserted directly). Look and operation are the same as ge's LSP completion (↑↓ choose, Enter, C-g cancels).
+  If ge renames `lspService`, the overlay must be fixed.
+- **Sender completion**: on the From line the candidates are the addresses of your accounts, not the address book, and the chosen
+  one replaces the sender (the cursor may be anywhere on the line). The current sender is not offered, so with two accounts C-c
+  Tab / F3 switches to the other one. While typing, those matching the name, address, account name or ID are offered (all of
+  them if none match). Typing "@" opens the list only when something matches.
+- **Send / receive history** (`leaf/internal/addrhist`): recipients you send to (when the send is accepted) and senders of mail you
+  read for the first time are recorded in `address-history.json` (0600) in the state directory, per address with name, send
+  count, receive count and time of last use. Beyond 1000 entries, the least recently used are dropped. Address completion offers,
+  after the address book candidates, history entries not in the address book in order of use count (newest first on ties) as
+  `history  sent 3, received 2`, and tags (groups) after those.
+- **Adding when sending**: when a send is accepted, recipients in To, Cc and Bcc that are not in the address book are counted and
+  it asks "2 recipients are not in the address book (Arai <arai@example.jp> and others). Add them?". On y it asks for tags (Tab
+  completes; may be empty) and adds them all. To stop asking, set `[addressbook] ask_on_send = false`.
+- **A group as recipients**: C-c C-r in the compose window (ESC x `mail-insert-group`). Choosing a tag (Tab completes) appends the
+  preferred address (the one with the smallest `PREF`) of everyone with that tag to the end of the To, Cc or Bcc line the cursor
+  is on (otherwise To). Addresses already in To, Cc or Bcc are not added. To hide recipients from each other in a mass mailing,
+  use it on the Bcc line.
+- **The address book window** (`contactsleaf`): ESC x `mail-contacts [filter]`. A window that looks and works like the mailbox and
+  list windows opens in a split (C-x 0 closes it). Columns: mark, name, address (the primary one and `+count` if several),
+  organization, tags. The mode line shows the number of people, filter count, number of marks and the address book location.
 
-  | キー | 動作 |
+  | Key | Action |
   | --- | --- |
-  | Enter | 編集（簡単な形式で開く） |
-  | f | 絞り込みの入力（名前・アドレス・組織・タグ・メモ。`#語` はタグに語を含むもの。打つたびに絞る。Enter・C-g で抜ける） |
-  | Space / C-@ | 印を付ける・外して次へ |
-  | m | 印の人（無ければ選んでいる人）を宛先にして新しいメール |
-  | M-n | 新しい連絡先（簡単な形式で開く） |
-  | d / Delete | 削除（確認。印があれば印の人。vCard は状態ディレクトリの `contacts-removed/` に 0600 で残す。戻すときはそのファイルをアドレス帳のディレクトリへ） |
-  | t | タグの付け外し（「取引先, -営業部」。- で始めたものを外す。下のタグも外れる。Tab で補完） |
-  | c | 「名前 <アドレス>」をコピー（ge のキルバッファとクリップボード。印があれば , でつなぐ） |
-  | E | vCard のファイルをそのまま ge のエディタで開く |
-  | C-l / ? | 読み直す / 全キー |
+  | Enter | edit (opens in the simple form) |
+  | f | type a filter (name, address, organization, tags, note; `#word` matches tags containing the word; filters as you type; Enter / C-g leave) |
+  | Space / C-@ | mark / unmark and go to the next |
+  | m | new message to the marked people (or the selected one) |
+  | M-n | new contact (opens in the simple form) |
+  | d / Delete | delete (confirmation; the marked people if any. The vCard is kept in `contacts-removed/` in the state directory as 0600; to restore, move that file back into the address book directory) |
+  | t | add / remove tags ("Customers, -Sales": entries starting with - are removed, together with the tags under them; Tab completes) |
+  | c | copy "name <address>" (ge's kill buffer and the clipboard; joined with , when there are marks) |
+  | E | open the vCard file as is in ge's editor |
+  | C-l / ? | reload / all keys |
 
-- **簡単な形式**（`contactsleaf/form.go`）：`名前: / メール: / 組織: / 電話: / タグ: / メモ:` の行（英語の画面では
-  `Name: / Email: / Org: / Tel: / Tags: / Note:`。読むときはどちらでも受ける）。メール・電話・タグは , 区切りで、
-  最初のメールを優先（`PREF=1`）にする。メモの 2 行目からは行の頭に空白を入れる。`#` で始まる行は説明。
-  状態ディレクトリの `contact-edit/` に 0600 で書いて ge のエディタの窓で開き、保存（C-x C-s）するたびに読んで
-  vCard に書き戻す（住所・写真など、この形式に無い項目はそのまま残す。メールの種類 work・home も残す）。
-  形が崩れていれば書き戻さず、エコー行に行と理由を出す。メールアドレスが無いもの・知らない項目・同じ項目が 2 つは
-  誤り。ほかの連絡先にもあるアドレスは知らせるだけ。1 日より古い `contact-edit/` のファイルは次に開くときに消す。
-- **編集・追加**：ESC x `mail-contact-edit`。連絡先を選ぶ（Tab で補完）と簡単な形式で開く。アドレス帳に
-  無い「名前 <アドレス>」を入れると、確認とタグを聞いて作ってから開く。vCard をそのまま開くのはアドレス帳の窓の E。
-- 宛先の補完は作成の窓の To・Cc・Bcc の行で（上の「宛先の補完」）。
+- **The simple form** (`contactsleaf/form.go`): lines `名前: / メール: / 組織: / 電話: / タグ: / メモ:` (in the English UI
+  `Name: / Email: / Org: / Tel: / Tags: / Note:`; either is accepted when reading). Email, phone and tags are separated by ",",
+  and the first email becomes preferred (`PREF=1`). Lines after the first of a note start with whitespace. Lines starting with
+  `#` are explanations. It is written to `contact-edit/` in the state directory as 0600 and opened in a ge editor window; every
+  save (C-x C-s) reads it and writes it back to the vCard (items not in this form, such as addresses and photos, are kept; the
+  work / home types of emails are kept too). If it is malformed, nothing is written back and the echo line shows the line and
+  the reason. A contact without an email address, unknown items or a duplicated item are errors. Addresses also used by other
+  contacts are only reported. Files in `contact-edit/` older than a day are deleted the next time one is opened.
+- **Editing / adding**: ESC x `mail-contact-edit`. Choosing a contact (Tab completes) opens it in the simple form. Entering a
+  "name <address>" not in the address book asks for confirmation and tags, creates it, then opens it. To open the vCard as is,
+  use E in the address book window.
+- Address completion works on the To, Cc and Bcc lines of the compose window ("Address completion" above).
 
-### 既知の制約（editorleaf を包んだ窓）
+### Known limitations (windows wrapping editorleaf)
 
-- 窓は `*editorleaf.Editorleaf` そのものではない。そのため ge の機能のうち、今の窓が editorleaf かどうかを
-  型で調べるもの（ESC x `multiple-cursors`、git の差分の表示、最近のファイルの記録など）は、本文・作成の窓では
-  働かない。
-- 逆に、ge のエクスプローラーなどの「ファイルを開く」要求（editorleaf の DispatchLeafRequest）は、本文・作成の
-  窓には届かず、普通の editorleaf の窓に開く（作成中の窓が別のファイルに置き換わることはない）。普通の
-  editorleaf の窓が無ければ開かない。
-- 本文・作成の窓で C-x b などで別のバッファにすると、その窓のメール用のキーは働かない
-  （作成の窓は「作成中のメールを表示していません」と知らせる）。C-x b で下書きに戻せる。
-- 添付の取り出しは xdg-open が読み終わるのを待てないので、取り出したものは 12 時間後（次に開くとき）に消す。
-- 本文の窓は、メールを替えるとき読み終わるまで前のメールを表示している（「読み込み中」は最初の表示と作業領域の復元のときだけ）。
+- The window is not an `*editorleaf.Editorleaf` itself. So ge features that check by type whether the current window is
+  editorleaf (ESC x `multiple-cursors`, showing git diffs, recording recent files …) do not work in the message and compose windows.
+- Conversely, "open file" requests from ge's explorer etc. (editorleaf's DispatchLeafRequest) do not reach the message and compose
+  windows and open in an ordinary editorleaf window (a compose window is never replaced by another file). Without an ordinary
+  editorleaf window, nothing opens.
+- After switching the message or compose window to another buffer with C-x b etc., the window's mail keys do not work (the
+  compose window says it is not showing the message being written). C-x b returns to the draft.
+- Extracted attachments cannot wait until xdg-open has read them, so they are deleted after 12 hours (the next time one is opened).
+- When switching messages, the message window keeps showing the previous message until the new one is loaded ("loading" appears
+  only on the first display and when restoring the workspace).
 
-## テスト
+## Tests
 
 ```bash
-cd leaf && go test -race ./... && GOWORK=off go test -race ./...    # go.work あり（手元の ge のソース）となし（公開版）
-go test -race ./mailcore/... ./smtp ./account                        # ルート
+cd leaf && go test -race ./... && GOWORK=off go test -race ./...    # with go.work (local ge source) and without (published)
+go test -race ./mailcore/... ./smtp ./account                        # root
 ```
 
-- 偽 Core（`internal/fakecore`）と tcell の模擬画面で Leaf を動かす。editorleaf は最初の `screen.Get()` で端末を
-  開くので、`leaftest` は最初に tcell の模擬画面を差し込み（`tcell.ShimScreen`）、テスト用の言語モードを登録する。
-  本文・作成の窓は、バッファの中身・読み取り専用・ファイルの場所と権限・メール用のキー・送信・下書き保存・
-  ヘッダの誤りでその行にカーソルが移ること・作業領域の復元を確かめる。Core の呼び出しを記録し、
-  Leaf の間で渡るものが識別子だけであること、Core が止まっていても描画とキー入力が塞がらないこと
-  （偽 Core の Gate で待たせる）、作業領域の保存と復元（Resume を呼ばずに描画だけで読み込む）を確かめる。
-- 各 Leaf の既定のキー割り当てがすべて keychord で解釈できること。
-- docs/keys.md・keys.en.md のキーとコマンドの一覧が窓の定義と同じこと（`TestKeysDoc`・`TestCommandsDoc`。
-  食い違ったら `GEMAIL_UPDATE_DOCS=1 go test -p 1 ./...` で書き直す）。
-- `mailcore/compose` は自前の Provider と本物の Core で、返信・転送・下書きの保存と読み出しを確かめる。
+- Leafs run with a fake Core (`internal/fakecore`) and tcell's mock screen. editorleaf opens the terminal at the first
+  `screen.Get()`, so `leaftest` first injects tcell's mock screen (`tcell.ShimScreen`) and registers a language mode for tests.
+  For the message and compose windows the tests check buffer contents, read-only state, file locations and permissions, mail
+  keys, sending, saving drafts, the cursor moving to the line of a header error, and restoring the workspace. Core calls are
+  recorded to check that only identifiers pass between Leafs, that drawing and key input are not blocked when Core stalls (the
+  fake Core's Gate makes it wait), and saving and restoring the workspace (loading only by drawing, without calling Resume).
+- All default key bindings of every Leaf can be parsed by keychord.
+- The key and command lists of docs/keys.md and keys.ja.md match the window definitions (`TestKeysDoc`, `TestCommandsDoc`;
+  on a mismatch regenerate with `GEMAIL_UPDATE_DOCS=1 go test -p 1 ./...`).
+- `mailcore/compose` is tested with our own Provider and the real Core: replies, forwards, saving and reading drafts.
 
-### 画面での確認の記録
+### Record of checks on the real screen
 
-開発中に実際の画面で確かめた記録（その時点の動き。今と違う所はその節に書いてある）。
+Records of checks made on the real screen during development (behavior at that time; where it differs now, the relevant
+section says so). All of them ran against our own Provider on 127.0.0.1 with a test Maildir and test user, and a mock SMTP on
+127.0.0.1 that only writes received mail to files, with `bin/gemail` in tmux.
 
-#### 2026-12-18
+- **2026-12-18**: three windows with `ESC x mail`; unread counts, Japanese folder hierarchy (modified UTF-7), ISO-2022-JP subject
+  and body; from the list to the message, showing and saving attachments, HTML as text (no script or style, images as alt, links
+  as URLs); reply (quote, recipients, subject), saving a draft (creating Drafts if missing), sending (saved to Sent, draft
+  deleted, the original marked answered), In-Reply-To and References of the mail received by the mock SMTP; searching and going
+  back, creating, renaming and deleting folders; quitting and starting again without arguments restores the same mailbox and
+  selection. Fixed then: unread counts reset to 0 when watching started (imapclient's first Status), unselected windows left
+  empty after restoring the workspace, terminal columns shifted by ambiguous-width characters (box drawing, ●).
+- **2026-12-19, editorleaf windows**: the message is read-only (mode line `%%`, subject as the file name) with long lines wrapped;
+  M-r opens compose with the cursor at the start of the body; Japanese input and C-x C-s (saved to the file and Drafts, no backup
+  left); C-c C-c without recipients or with a malformed one moves the cursor to that line; the `Attach:` line of C-c C-a; sending
+  (arrives at the mock SMTP, In-Reply-To, References, attachment, saved to Sent, removed from Drafts, file deleted and buffer
+  read-only, answered mark on the original); quitting and starting without arguments restores the draft being written; C-c C-k
+  discards, closing the window and deleting the file.
+- **2026-12-20, mail screen, replacement, Mail mode**: `ESC x mail` creates the RootTree `mail`, F6 returns to `main`, and `ESC x
+  mail` again returns without recreating it; the message window is colored by Mail mode (addresses, quote depth, signature); C-c C-o
+  extracts the attachment to `open/` as 0600 and passes it to xdg-open (a stand-in that records its arguments); M-a replaces that
+  window with compose (no split); the send confirmation shows recipients, external domains, a forgotten attachment and
+  duplicates; quitting and starting without arguments restores the `mail` RootTree and the replacing compose window, and sending
+  from it returns to the message window with the answered mark on the original; choosing a draft in Drafts turns the message
+  window into compose, and choosing a message in INBOX returns to the message without leaving files. Fixed then: a long send
+  confirmation hid the question (now the question comes first), an unchanged draft file was left when returning to the message.
+- **2026-12-20, restoring at startup, address book**: starting again without arguments restores the mail screen (selected mailbox
+  and message); C-c C-b in the message window adds the sender and recipients (Tab completion of addresses and tags, 0600 `.vcf`
+  in `~/.local/share/gemail/contacts/`); C-c C-r in the compose window with a group puts both members of its subgroups into To,
+  and on the Bcc line people already in To are not added; `mail-contacts #tag` opens the address book window; `mail-contact-edit`
+  opens the simple form and saving writes it back. Embedded images were tested by unit tests only, for lack of a Kitty graphics terminal.
+- **2026-12-20, destination popup and key hint row**: the hint row appears below the mode line of the four windows; Space twice →
+  m shows the account's mailboxes with hierarchy and unread counts in a popup, INBOX marked "(current mailbox)" and the first
+  selectable row (Drafts) selected; typing "20" leaves only `Archive/2026` and Enter moves the 2 messages; in the popup of c,
+  typing a folder name narrows it, and C-g closes without doing anything.
+- **2026-12-20, key hint row** (it was at the top then; later moved to the bottom, below the mode line): hint rows in the four
+  windows, dropping items to fit the width; the body starts below the hint row; `?` opened the full key list in a read-only window
+  then (now the minibuffer); the compose window has a hint row too; `ESC x mail-key-hints` hides all hint rows and brings them back.
+- **2026-12-20, keys of the list and mailbox windows**: typing characters (`xyz`) in the list does not filter; f enters the input
+  with the head of the filter row highlighted and the cursor at the end of the input (no cursor when not typing); after C-g the
+  filter remains, and f, C-u, Enter clear it; Space twice marks 2 messages and m moves them to Archive; d deletes the cursor row;
+  Enter shows the message; s searching a word changes the mode line to the search-results form and b returns to the original 5
+  messages. In the mailbox window too, `-` goes into the filter while typing, and after C-g it folds.
 
-127.0.0.1 の自前 Provider（テスト用 Maildir、テスト用ユーザー）と、受け取ったメールをファイルに書くだけの
-模擬 SMTP（127.0.0.1）に接続し、`bin/gemail` を tmux で動かして画面を取得した。確認したこと：
+## Open issues
 
-- `ESC x mail` で 3 つの窓。未読数、日本語のフォルダ（修正 UTF-7）の階層、ISO-2022-JP の件名と本文
-- 一覧から本文、添付の表示と保存、HTML メールのテキスト化（script・style が出ない、画像は alt、リンクは URL）
-- 返信（引用、宛先、件名）、下書きの保存（Drafts が無ければ作る）、送信（Sent に保存、下書きを消す、
-  元のメールに返信済み）、模擬 SMTP に届いたメールの In-Reply-To・References
-- 検索と戻る、フォルダの作成・改名・削除
-- 終了して 引数なしで起動し直すと、同じメールボックスと選択が戻る
-
-この確認で見つけて直したもの：未読数が見張りの開始で 0 に戻る（imapclient の最初の Status）、作業領域を
-戻すと選ばれていない窓が空のまま、幅が曖昧な文字（罫線・●）で端末の桁がずれる。
-
-#### 2026-12-19：editorleaf の窓
-
-同じく 127.0.0.1 の自前 Provider と模擬 SMTP、隔離した HOME・状態ディレクトリで、別の出力先にビルドした gemail を
-tmux で動かした。確認したこと：本文が読み取り専用（モード行 `%%`、件名のファイル名）で長い行が折り返されること、
-M-r で作成の窓が開きカーソルが本文の先頭にあること、日本語の入力と C-x C-s（ファイルと Drafts に保存、
-バックアップが残らない）、宛先なし・形の崩れた宛先で C-c C-c するとその行にカーソルが移ること、C-c C-a の
-`Attach:` の行、送信（模擬 SMTP に届く、In-Reply-To・References、添付、Sent に保存、Drafts から消える、ファイルが
-消えバッファが読み取り専用になる、元のメールに返信済みの印）、終了して 引数なしで起動し直すと作成中の
-下書きが戻ること、C-c C-k で破棄すると窓が閉じファイルが消えること。
-
-#### 2026-12-20：メールの画面・入れ替え・Mail モード
-
-同じ環境（127.0.0.1 の自前 Provider と模擬 SMTP、隔離した HOME・状態、xdg-open は呼ばれた引数を書くだけの
-偽物）で確かめたこと：`ESC x mail` で RootTree `mail` ができ、F6 で `main` に戻り、もう一度 `ESC x mail` で
-作り直さずに戻ること。本文の窓が Mail モードで色分けされること（アドレス・引用の深さ・署名）。C-c C-o で添付が
-`open/` に 0600 で取り出されて xdg-open に渡ること。M-a でその窓が作成に入れ替わること（分割しない）。送信の
-確認に宛先・外部ドメイン・添付の書き忘れ・重複が出ること。終了して引数なしで起動すると `mail` の
-RootTree と入れ替えた作成の窓が戻り、そこから送ると本文の窓に戻り元のメールに返信済みの印が付くこと。
-Drafts の下書きを選ぶと本文の窓が作成になり、INBOX のメールを選ぶと本文に戻ってファイルが残らないこと。
-
-この確認で直したもの：送信の確認の文が長いと問いが見えない（問いを先にした）、本文に戻すとき変えていない
-下書きのファイルが残る。
-
-#### 2026-12-20：起動時の復元・アドレス帳
-
-127.0.0.1 の Provider と模擬 SMTP、別の HOME・状態・XDG_DATA_HOME、別の tmux で確かめた：引数なしで起動し直すと
-メールの画面（選んでいたメールボックスとメール）が戻ること、本文の窓の C-c C-b で差出人と宛先を登録できること
-（アドレスとタグの Tab 補完、`~/.local/share/gemail/contacts/` に 0600 の `.vcf`）、作成の窓の C-c C-r で
-「営業部」を選ぶと `営業部/1課`・`営業部/2課` の 2 人が To に入り、Bcc の行で使うと既に To にある人は足さないこと、
-`mail-contacts #営業部` でアドレス帳の窓が開くこと、`mail-contact-edit` で簡単な形式が開き、保存で書き戻ること。
-画像の埋め込みは Kitty graphics の端末が無いので単体テストだけ。
-
-#### 2026-12-20：移動先のポップアップ・下端のキー案内行
-
-同じ一時環境（日本語のフォルダ「仕事/…」あり）で確かめた：4 つの窓のモード行の下に案内行が出ること、一覧で Space 2 回 →
-m で同じアカウントのメールボックスが階層・未読数つきでポップアップに出て、INBOX に「（今のメールボックス）」が付き、
-最初の選べる行（Drafts）が選ばれていること、「20」で `Archive/2026` だけになり Enter で 2 通が移動すること、c の
-ポップアップで「仕事」と打つと `仕事`・`仕事/…` に絞られ、C-g で何もせずに閉じること。
-
-#### 2026-12-20：キー案内行
-
-同じ一時環境（160x40 の tmux）で確かめた（このときは上端。その後、下端（モード行の下）に移した）：4 つの窓に案内行が出て、メールボックスの窓（約 95 桁）は
-`Enter 開く  f 絞り込み  +/- 開閉  M-n 新規  Tab 購読のみ  M-c 再接続  Insert 作成  ? 全キー`、本文の窓（63 桁）は
-`M-r 返信  M-a 全員に返信  C-c C-f 転送  C-c ? 全キー` のように幅に合わせて省くこと、本文が案内行の下から始まる
-こと、`?` で全キーの一覧が読み取り専用の窓に開き `C-x 0` で閉じること、`n` の作成の窓にも案内行が出ること、
-`ESC x mail-key-hints` で全部の窓の案内行が消え、もう一度で戻ること。
-
-#### 2026-12-20：一覧・メールボックスの窓のキー
-
-同じ一時環境で確かめた：一覧で文字（`xyz`）を打っても絞り込まれないこと、f で入力に入るとフィルター行の頭が強調され
-カーソルが入力の末尾に出ること（入力中でないときはカーソルなし）、C-g で抜けても絞り込みが残り、f・C-u・Enter で
-解除できること、Space 2 回で 2 通に印を付けて m で Archive に 2 通移動、d でカーソル行を削除、Enter で本文が出ること、
-s で「見積」を検索するとモード行が `[検索結果 b で解除]` になり b で元の 5 通に戻ること。メールボックスの窓でも、
-入力中は `-` が絞り込みの文字に入り、C-g の後の `-` はたたむ操作になること。
-
-## 残課題
-
-- 一覧の絞り込みは読み込んだ分だけが対象（全体はサーバー検索 s / S）。
-- 本文の窓の中の HTML はテキスト化のみ（表は行ごとに並べるだけ）。画像は Kitty graphics の端末でだけ埋め込んで表示する
-  （それ以外の端末は `[画像: alt]`）。
-- 宛先の補完は To・Cc・Bcc の行で ge の補完にアドレス帳と送受信の履歴の候補を入れる形。アドレス帳の同期（CardDAV など）は無い。
-- 本文・作成の窓の既知の制約は「既知の制約（editorleaf を包んだ窓）」を参照。
-- 転送の添付は状態ディレクトリの一時ファイルに取り出す。送信・破棄で消すが、異常終了では残る。
-- プロンプトは ge のミニバッファの基本的な編集キーだけ（ファイルを選ぶ所を除いて補完が無い）。
-- 子を持つメールボックスを消すと、IMAP の決まりどおり子は残り親は中間の階層として表示される。確認の
-  文言は子があることに触れていない。
-- 下書きの削除の確認で「いいえ」を選んだときの扱いは、確認の仕組みに「いいえ」の通知が無いので何もしない。
+- The list filter applies only to loaded messages (server search s / S covers everything).
+- HTML inside the message window is only converted to text (tables are just laid out row by row). Images are embedded only on Kitty graphics terminals
+  (others show `[画像: alt]`).
+- Address completion adds candidates from the address book and the send / receive history to ge's completion on To, Cc and Bcc
+  lines. There is no address book synchronization (CardDAV etc.).
+- Known limitations of the message and compose windows: see "Known limitations (windows wrapping editorleaf)".
+- Forwarded attachments are extracted to temporary files in the state directory. They are deleted on send or discard, but
+  remain after an abnormal exit.
+- Prompts have only the basic editing keys of ge's minibuffer (no completion except when choosing files).
+- Deleting a mailbox with children leaves the children, as IMAP specifies, and the parent is shown as an intermediate level.
+  The confirmation does not mention the children.
+- Choosing "no" in the confirmation for deleting a draft does nothing, because the confirmation mechanism does not report "no".

@@ -1,43 +1,45 @@
-# Dovecot 検証環境（gemailclient 計画 ステップ 1）
+# Dovecot verification environment (gemailclient plan, step 1)
 
-開発マシンのシステム Dovecot 2.3.19.1（`/usr/sbin/dovecot`）を使い、**ユーザー権限で動く別インスタンス**を
-このディレクトリだけで起動する。`/etc/dovecot` とシステムの dovecot サービスには一切触れない。
+日本語: [README.ja.md](README.ja.md)
 
-- 待受: `127.0.0.1:10143`（IMAP のみ、平文、SSL なし）
-- テストユーザー: `testuser` / パスワード `testpass`（`users.passwd`、PLAIN）
-- メール保存先: `verify/dovecot/Maildir`（Maildir++、既定 LAYOUT、区切り文字 `.`）
-- base_dir=`run/` state_dir=`state/` ログ=`log/`
-- 内部ユーザー・ログインユーザーとも、setup.sh を実行した利用者（`$USER`）
+Uses the system Dovecot 2.3.19.1 of the development machine (`/usr/sbin/dovecot`) to run **a separate instance with ordinary
+user privileges**, entirely within this directory. `/etc/dovecot` and the system's dovecot service are never touched.
 
-> `dovecot.conf` と `users.passwd` は、このディレクトリの絶対パスと実行ユーザー名を含むので
-> コミットしない。テンプレート `dovecot.conf.in`・`users.passwd.in` から `./setup.sh` で生成する
-> （`@DIR@` `@USER@` `@GROUP@` `@UID@` `@GID@` を置き換える）。設定を変えるときはテンプレートを編集する。
+- Listens on: `127.0.0.1:10143` (IMAP only, plain text, no SSL)
+- Test user: `testuser` / password `testpass` (`users.passwd`, PLAIN)
+- Mail location: `verify/dovecot/Maildir` (Maildir++, default LAYOUT, separator `.`)
+- base_dir=`run/` state_dir=`state/` logs=`log/`
+- Both the internal user and the login user are the user who ran setup.sh (`$USER`)
 
-## ファイル
+> `dovecot.conf` and `users.passwd` contain the absolute path of this directory and the name of the user running it, so
+> they are not committed. `./setup.sh` generates them from the templates `dovecot.conf.in` and `users.passwd.in`
+> (replacing `@DIR@` `@USER@` `@GROUP@` `@UID@` `@GID@`). To change the configuration, edit the templates.
 
-| ファイル | 内容 |
+## Files
+
+| File | Contents |
 |---|---|
-| `dovecot.conf.in` | 専用設定のテンプレート（`/etc/dovecot` を読まない単独ファイル） |
-| `users.passwd.in` | passwd-file（passdb/userdb 兼用）のテンプレート。テストユーザー 1 名 |
-| `setup.sh` | テンプレートから `dovecot.conf`・`users.passwd` を生成し、`run/ state/ log/ Maildir/` を作る |
-| `mail/*.eml` | 投入用テストメール 4 通（`04-iso2022jp.eml` は件名・差出人・本文とも ISO-2022-JP） |
-| `imap-session.py` | IMAP を生ソケットで 1 行ずつ送って応答を記録するスクリプト（手打ちの代わり） |
-| `imap-session.log` | 上記の実行結果（生の IMAP 対話）。各自の実行で作るもので、リポジトリには入れない（`.gitignore`） |
-| `.gitignore` | `run/ state/ log/ Maildir/` と生成した `dovecot.conf`・`users.passwd`、`imap-session.log` を除外 |
+| `dovecot.conf.in` | Template of the dedicated configuration (a single file that does not read `/etc/dovecot`) |
+| `users.passwd.in` | Template of the passwd-file (used as both passdb and userdb). One test user |
+| `setup.sh` | Generates `dovecot.conf` and `users.passwd` from the templates and creates `run/ state/ log/ Maildir/` |
+| `mail/*.eml` | Four test messages to load (`04-iso2022jp.eml` has its subject, sender and body all in ISO-2022-JP) |
+| `imap-session.py` | Script that sends IMAP line by line over a raw socket and records the responses (instead of typing by hand) |
+| `imap-session.log` | Result of running the above (the raw IMAP conversation). Created by each person's own run and not in the repository (`.gitignore`) |
+| `.gitignore` | Excludes `run/ state/ log/ Maildir/`, the generated `dovecot.conf` and `users.passwd`, and `imap-session.log` |
 
-## 起動・停止
+## Starting and stopping
 
-`/usr/sbin` は PATH に入っていないのでフルパスで呼ぶ。`doveadm` は `/usr/bin` にある。
+`/usr/sbin` is not in PATH, so call it by its full path. `doveadm` is in `/usr/bin`.
 
 ```bash
-cd verify/dovecot                                 # リポジトリのルートから
-./setup.sh                                       # 設定の生成（初回とテンプレート変更後）
-/usr/sbin/dovecot -c "$PWD/dovecot.conf" -n      # 設定確認
-/usr/sbin/dovecot -c "$PWD/dovecot.conf"         # 起動（デーモン化）
-/usr/sbin/dovecot -c "$PWD/dovecot.conf" stop    # 停止
+cd verify/dovecot                                 # from the repository root
+./setup.sh                                       # generate the configuration (first time, and after changing the templates)
+/usr/sbin/dovecot -c "$PWD/dovecot.conf" -n      # check the configuration
+/usr/sbin/dovecot -c "$PWD/dovecot.conf"         # start (as a daemon)
+/usr/sbin/dovecot -c "$PWD/dovecot.conf" stop    # stop
 ```
 
-`doveadm` も同じ設定を指定する（`run/` 内のソケットに繋がる）:
+Give `doveadm` the same configuration (it connects to the sockets in `run/`):
 
 ```bash
 C="-c $PWD/dovecot.conf"
@@ -47,10 +49,10 @@ doveadm $C mailbox list -u testuser -s
 doveadm $C fetch -u testuser 'uid flags hdr.subject' mailbox INBOX
 ```
 
-システムの dovecot（`/usr/sbin/dovecot -F`、別 PID）とは base_dir・ポートが別なので同時に動く。
-`state/instances` にこのインスタンス（`instance_name = gemail-verify`）が登録される。
+Its base_dir and port differ from those of the system's dovecot (`/usr/sbin/dovecot -F`, another PID), so both can run at the same time.
+This instance (`instance_name = gemail-verify`) is registered in `state/instances`.
 
-## テストデータの作り直し
+## Recreating the test data
 
 ```bash
 /usr/sbin/dovecot -c "$PWD/dovecot.conf" stop
@@ -62,83 +64,83 @@ doveadm $C mailbox create -u testuser -s Archive
 python3 imap-session.py | tr -d '\r' > imap-session.log
 ```
 
-※ 下の観察結果は、最初の投入をいったん `doveadm expunge` してから入れ直したため INBOX の UID が 5〜8 から始まっている
-（UID は再利用されないことの確認にもなった）。上の手順で作り直すと UID は 1〜4 になる。
+Note: in the observations below, the INBOX UIDs start at 5–8 because the first load was removed with `doveadm expunge` and loaded
+again (which also confirmed that UIDs are not reused). Recreating the data with the steps above gives UIDs 1–4.
 
-※ `imap-session.py` は当初 UID 5〜8 を直書きしていたため、ステップ 2 で UID 1〜4 用に直した。
-現在の `Maildir/` と `imap-session.log` はステップ 2（`../gomaildir`）の検証で上書きされている。
-下の観察結果は最初の実行（UID 5〜8）のもの。
+Note: `imap-session.py` originally had UIDs 5–8 hard-coded; it was changed to UIDs 1–4 for step 2.
+The current `Maildir/` and `imap-session.log` have been overwritten by the verification of step 2 (`../gomaildir`).
+The observations below are from the first run (UIDs 5–8).
 
-## 動作確認の結果（2026-12-17）
+## Results (2026-12-17)
 
-すべて成功。ログ（`log/dovecot.log`）にエラー・警告なし。
+Everything succeeded. No errors or warnings in the log (`log/dovecot.log`).
 
-1. `dovecot -c` で起動 → `127.0.0.1:10143` で LISTEN、`doveadm -c` で user / auth test / mailbox / fetch / save / expunge が動作。
-2. `doveadm save` で 4 通投入、`doveadm mailbox create -s Archive` で作成と購読。
-3. IMAP（`imap-session.log` 参照）:
-   - LOGIN（PLAIN 平文）成功。CAPABILITY に `UIDPLUS MOVE CONDSTORE QRESYNC IDLE` などがあり、`SPECIAL-USE` は無い。
-   - LIST → `Archive`, `INBOX`（区切り `.`）。LSUB → `Archive`（`-s` で作った時点で購読済み。INBOX は購読一覧に出ない）。
-   - 既読化 `UID STORE 5 +FLAGS (\Seen)`、フラグ `UID STORE 6 +FLAGS (\Flagged)`、
-     キーワード `UID STORE 8 +FLAGS (\Seen $Important gemail_todo)` → 未知のキーワードは自動で FLAGS/PERMANENTFLAGS に追加された。
-   - 移動 `UID MOVE 7 Archive` → `COPYUID 1797505649 7 1`（Archive 側 UID 1）。
-   - 削除 `UID STORE 6 +FLAGS (\Deleted)` → `EXPUNGE`。
-   - 最終状態: INBOX = UID 5（\Seen）, UID 8（\Seen $Important gemail_todo）、Archive = UID 1（未読）。
-4. curl でも確認: `curl imap://127.0.0.1:10143/ --user testuser:testpass`（LIST）、
-   `-X 'UID SEARCH ALL'`、`imap://.../INBOX;UID=8`（本文取得。ISO-2022-JP の ESC シーケンスがそのまま 7bit で返る）。
+1. Started with `dovecot -c` → LISTEN on `127.0.0.1:10143`; user / auth test / mailbox / fetch / save / expunge work with `doveadm -c`.
+2. Loaded four messages with `doveadm save`; created and subscribed a mailbox with `doveadm mailbox create -s Archive`.
+3. IMAP (see `imap-session.log`):
+   - LOGIN (PLAIN, clear text) succeeded. CAPABILITY includes `UIDPLUS MOVE CONDSTORE QRESYNC IDLE` and others, but not `SPECIAL-USE`.
+   - LIST → `Archive`, `INBOX` (separator `.`). LSUB → `Archive` (already subscribed because it was created with `-s`; INBOX is not in the subscription list).
+   - Mark read `UID STORE 5 +FLAGS (\Seen)`, flag `UID STORE 6 +FLAGS (\Flagged)`,
+     keywords `UID STORE 8 +FLAGS (\Seen $Important gemail_todo)` → unknown keywords were added to FLAGS/PERMANENTFLAGS automatically.
+   - Move `UID MOVE 7 Archive` → `COPYUID 1797505649 7 1` (UID 1 in Archive).
+   - Delete `UID STORE 6 +FLAGS (\Deleted)` → `EXPUNGE`.
+   - Final state: INBOX = UID 5 (\Seen), UID 8 (\Seen $Important gemail_todo); Archive = UID 1 (unread).
+4. Also checked with curl: `curl imap://127.0.0.1:10143/ --user testuser:testpass` (LIST),
+   `-X 'UID SEARCH ALL'`, `imap://.../INBOX;UID=8` (fetches the body; the ISO-2022-JP ESC sequences come back unchanged as 7bit).
 
-### ISO-2022-JP メール
+### The ISO-2022-JP message
 
 ```
 From: =?iso-2022-jp?b?GyRCOzNFREJATzobKEI=?= <yamada@example.jp>      (山田太郎)
-Subject: =?iso-2022-jp?b?GyRCRnxLXDhsN29MPiROJUYlOSVIGyhC?=         (日本語件名のテスト)
+Subject: =?iso-2022-jp?b?GyRCRnxLXDhsN29MPiROJUYlOSVIGyhC?=         (日本語件名のテスト, "test of a Japanese subject")
 Content-Type: text/plain; charset="iso-2022-jp"
 Content-Transfer-Encoding: 7bit
 ```
 
-Dovecot はヘッダをデコードせずそのまま返す（デコードはクライアントの仕事）。
+Dovecot returns headers as they are, without decoding them (decoding is the client's job).
 
-## Maildir の観察結果（停止後の状態）
+## Observations of the Maildir (after stopping)
 
 ```
 Maildir/
 ├── cur/
 │   ├── 1797505656.M148636P20589.host1,S=255,W=265:2,S      UID 5  \Seen
-│   └── 1797505656.M219592P20592.host1,S=369,W=379:2,Sab    UID 8  \Seen + keyword 0,1
-├── new/                     （空。doveadm save 直後は 4 通ともここにあった。IMAP SELECT で cur/ へ移動）
+│   └── 1797505656.M219592P20592.host1,S=369,W=379:2,Sab    UID 8  \Seen + keywords 0,1
+├── new/                     (empty; right after doveadm save all four were here, and the IMAP SELECT moved them to cur/)
 ├── tmp/
-├── .Archive/                サブフォルダ（Maildir++ なので先頭ドット + 区切り「.」）
-│   ├── cur/1797505656.M193276P20591.host1,S=255,W=265:2,    UID 1  フラグなし（移動後もファイル名の基本部は同じ）
+├── .Archive/                subfolder (Maildir++, so a leading dot + separator ".")
+│   ├── cur/1797505656.M193276P20591.host1,S=255,W=265:2,    UID 1  no flags (the base of the file name is the same after the move)
 │   ├── new/  tmp/
-│   ├── maildirfolder                 0 バイト（サブフォルダの目印。INBOX 直下には無い）
+│   ├── maildirfolder                 0 bytes (marks a subfolder; not present directly under INBOX)
 │   ├── dovecot-uidlist               97 B
-│   ├── dovecot.index.log             676 B（バイナリ）
-│   └── dovecot.index.cache           876 B（バイナリ）
+│   ├── dovecot.index.log             676 B (binary)
+│   └── dovecot.index.cache           876 B (binary)
 ├── dovecot-uidlist                   143 B
 ├── dovecot-keywords                  27 B
 ├── subscriptions                     13 B
 ├── dovecot-uidvalidity               8 B
 ├── dovecot-uidvalidity.6b23c271      0 B
-├── dovecot.index.log                 3340 B（バイナリ）
-├── dovecot.index.cache               2356 B（バイナリ）
-├── dovecot.list.index.log            1232 B（バイナリ、メールボックス一覧のインデックス）
-└── dovecot.mailbox.log               24 B（バイナリ、削除・改名の記録）
+├── dovecot.index.log                 3340 B (binary)
+├── dovecot.index.cache               2356 B (binary)
+├── dovecot.list.index.log            1232 B (binary, index of the mailbox list)
+└── dovecot.mailbox.log               24 B (binary, record of deletions and renames)
 ```
 
-`dovecot.index`（本体）はまだ作られていない。この規模では変更がすべて `dovecot.index.log`（トランザクションログ）に
-積まれるだけで、ログが大きくなったときに初めて `dovecot.index` に書き出される。
+`dovecot.index` itself has not been created yet. At this size every change only accumulates in `dovecot.index.log` (the transaction
+log), and `dovecot.index` is first written when the log grows large.
 
-### ファイル名
+### File names
 
-`<時刻>.M<マイクロ秒>P<PID>.<ホスト名>,S=<バイト数>,W=<CRLF換算サイズ>:2,<フラグ>`
+`<time>.M<microseconds>P<PID>.<host name>,S=<bytes>,W=<size with CRLF>:2,<flags>`
 
-- `S=` は実ファイルサイズ（LF 改行）、`W=` は CRLF 換算サイズ（= IMAP の RFC822.SIZE）。
-- `:2,` の後ろがフラグ。標準フラグは大文字のアルファベット順: `D`(Draft) `F`(Flagged) `P`(Passed) `R`(Answered) `S`(Seen) `T`(Deleted)。
-- キーワードは小文字 `a`〜`z`。`dovecot-keywords` の番号 0→`a`, 1→`b`…。
-- `new/` のファイルには `:2,` が付かない。`\Recent` はファイル名に現れない（インデックス側の状態）。
-- `\Deleted`+EXPUNGE したファイルは即削除（ゴミ箱には行かない）。
-- フォルダ移動ではファイル名の基本部（`1797505656.M193276P20591.host1`）は変わらず、UID は移動先で新しく振られる。
+- `S=` is the actual file size (LF line endings); `W=` is the size converted to CRLF (= IMAP's RFC822.SIZE).
+- The flags follow `:2,`. Standard flags are capitals in alphabetical order: `D`(Draft) `F`(Flagged) `P`(Passed) `R`(Answered) `S`(Seen) `T`(Deleted).
+- Keywords are lower case `a`–`z`. The numbers in `dovecot-keywords` map 0→`a`, 1→`b`, and so on.
+- Files in `new/` have no `:2,`. `\Recent` does not appear in the file name (it is state kept in the index).
+- A file that is `\Deleted` and EXPUNGEd is removed immediately (it does not go to a trash folder).
+- Moving between folders keeps the base of the file name (`1797505656.M193276P20591.host1`); a new UID is assigned at the destination.
 
-### dovecot-uidlist（INBOX）
+### dovecot-uidlist (INBOX)
 
 ```
 3 V1797505648 N9 Gfcacd52370c2236b4a50000064f7c8a2
@@ -146,8 +148,8 @@ Maildir/
 8 :1797505656.M219592P20592.host1,S=369,W=379
 ```
 
-- 1 行目: バージョン 3、`V`=UIDVALIDITY、`N`=次の UID、`G`=メールボックス GUID。
-- 以降: `UID :ファイル名の基本部`（フラグ部 `:2,…` は含まない）。
+- Line 1: version 3, `V` = UIDVALIDITY, `N` = next UID, `G` = mailbox GUID.
+- After that: `UID :base of the file name` (without the flags part `:2,…`).
 
 `.Archive/dovecot-uidlist`:
 
@@ -156,8 +158,8 @@ Maildir/
 1 :1797505656.M193276P20591.host1,S=255,W=265
 ```
 
-※ ここでは `N1` のままだが IMAP の UIDNEXT は 2。uidlist のヘッダは必ずしも最新ではなく、正はインデックス側。
-（クライアントが Maildir を直接読む場合は `N` を信用せず、最大 UID + 1 以上とみなす必要がある。）
+Note: this still says `N1`, but IMAP's UIDNEXT is 2. The uidlist header is not always up to date; the index is authoritative.
+(A client that reads the Maildir directly must not trust `N`, and must assume at least the largest UID + 1.)
 
 ### dovecot-keywords
 
@@ -170,21 +172,21 @@ Maildir/
 
 ```
 V<TAB>2
-<空行>
+<empty line>
 Archive
 ```
 
-1 行目がバージョン、空行の後に購読フォルダ名が 1 行ずつ。
+The first line is the version; after an empty line come the subscribed folder names, one per line.
 
 ### dovecot-uidvalidity
 
-中身は `6b23c271`（16 進、= 1797505649。最後に割り当てた UIDVALIDITY）。同名の拡張子付き空ファイル
-`dovecot-uidvalidity.6b23c271` も作られる。
+The content is `6b23c271` (hexadecimal, = 1797505649, the last UIDVALIDITY assigned). An empty file of the same name with that
+value as its extension, `dovecot-uidvalidity.6b23c271`, is also created.
 
-## うまくいかなかった点・注意
+## What went wrong, and notes
 
-- 最初の設定で `service stats { unix_listener ... { user = $USER` のように 1 行に `{` と設定を続けたら
-  `Garbage after '{'` で弾かれた。Dovecot の設定は `{` の後で改行が必要。
-- 最初の ISO-2022-JP メールは Python の書き方を誤り、From が UTF-8 の encoded-word になってしまったため作り直した
-  （INBOX の UID が 5 から始まっているのはこのため）。
-- `doveadm -c` 実行時に Pigeonhole（managesieve）の capability 表示が出るが、protocols は imap のみなので無害。
+- The first configuration put `{` and settings on one line, as in `service stats { unix_listener ... { user = $USER`, and was
+  rejected with `Garbage after '{'`. Dovecot's configuration needs a line break after `{`.
+- The first ISO-2022-JP message was recreated because a mistake in the Python code made From a UTF-8 encoded-word
+  (this is why the INBOX UIDs start at 5).
+- Running `doveadm -c` shows the capability of Pigeonhole (managesieve), but it is harmless because protocols is imap only.

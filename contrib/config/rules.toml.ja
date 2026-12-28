@@ -3,7 +3,7 @@
 # 置き場所：~/.config/gemail/rules.toml（メールの名前を変えたときは ~/.config/<名前>/rules.toml）
 #   install -m 600 contrib/config/rules.toml.ja ~/.config/gemail/rules.toml
 #
-# 同じファイルを次の 2 つが使う（書き方は docs/rules.md）。
+# 同じファイルを次の 2 つが使う（書き方は docs/rules.ja.md）。
 #   - imapprovider：POP3 で取り込んだとき（imapprovider.toml の rules_file。既定は同じディレクトリの rules.toml）
 #   - gemail：外部 IMAP のアカウントの新着と、ESC x mail-apply-rules（今あるメールに当てる）
 #

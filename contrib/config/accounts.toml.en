@@ -4,7 +4,7 @@
 #   install -m 600 contrib/config/accounts.toml.en ~/.config/gemail/accounts.toml
 # Keep it readable only by you (0600). Unknown keys are an error.
 # Lines like "# key = value" are optional keys showing the default or a sample value; remove "# " to use one.
-# Every key is described in docs/configuration.en.md.
+# Every key is described in docs/configuration.md.
 #
 # Addresses and servers left at example.jp are samples; the mailbox window shows a warning for them.
 
