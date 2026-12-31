@@ -37,10 +37,14 @@ type Env struct {
 	Compose map[mailcore.AccountID]mailcore.ComposeDefaults
 	// Signatures は選んで入れられる署名（設定の順）。
 	Signatures []mailcore.Signature
+	// Templates は選んで本文に入れられる定型文（設定の順）。
+	Templates []mailcore.Template
 	// Warnings は設定への注意（見本のままのアドレスなど）。アカウントごと。
 	Warnings map[mailcore.AccountID][]string
 	// HiddenAccounts はメールボックスの窓に出さないアカウント（表示だけ。ほかの窓・機能は見ない）。
 	HiddenAccounts map[mailcore.AccountID]bool
+	// SharedMailboxes は、隠したアカウントから、同じメールボックスを見る窓に出すアカウントへの対応。
+	SharedMailboxes map[mailcore.AccountID]mailcore.AccountID
 	// Rules は振り分けの規則（無ければ nil。ファイルが壊れていれば前の規則とその理由）。nil でもよい。
 	Rules func() (*rules.Rules, error)
 	// RulesPath は規則のファイルの場所（表示用）。

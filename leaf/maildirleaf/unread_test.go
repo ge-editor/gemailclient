@@ -80,3 +80,26 @@ func TestUnreadBadgeAndFilter(t *testing.T) {
 		t.Errorf("u again:\n%s", e.Text())
 	}
 }
+
+// 未読ありのみでも、メールのある下書きは出す（下書きは既読として保存される）。空の下書きは隠す。
+func TestUnreadOnlyKeepsDrafts(t *testing.T) {
+	e, _ := setup(t)
+	drafts := e.Core.AddMailbox("home", "Drafts", mailcore.UseDrafts)
+	l := newLeaf(t, e)
+	l.Resume()
+	shown := func() bool {
+		for _, r := range l.rows {
+			if r.box != nil && r.box.ID == drafts {
+				return true
+			}
+		}
+		return false
+	}
+	e.Until(l, "mailboxes", func() bool { return shown() && !l.loading })
+	l.DispatchKey(leaftest.Key("u"))
+	e.Until(l, "empty drafts hidden", func() bool { return !shown() })
+	e.Core.AddMail(drafts, &fakecore.Mail{Summary: mailcore.Summary{Envelope: mailcore.Envelope{Subject: "書きかけ"},
+		Flags: []mailcore.Flag{mailcore.FlagDraft, mailcore.FlagSeen}}})
+	l.Reload()
+	e.Until(l, "drafts shown", shown)
+}

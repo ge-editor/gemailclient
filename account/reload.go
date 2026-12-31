@@ -18,7 +18,7 @@ type Changes struct {
 	CoreAccounts []string
 	// SMTP は SMTP の設定だけが変わったアカウント（Core が true のときも数える）。
 	SMTP []string
-	// Other は [ui]・[addressbook]・[compose]・[[signature]]・[account.compose]・hide_mailboxes が変わったなら true
+	// Other は [ui]・[addressbook]・[compose]・[[signature]]・[[template]]・[account.compose]・hide_mailboxes が変わったなら true
 	// （作り直しは要らない）。
 	Other bool
 }
@@ -31,7 +31,8 @@ func (c Changes) None() bool { return !c.Core && len(c.SMTP) == 0 && !c.Other }
 func Compare(old, cur *Config) Changes {
 	var ch Changes
 	ch.Other = !reflect.DeepEqual(old.UI, cur.UI) || !reflect.DeepEqual(old.AddressBook, cur.AddressBook) ||
-		!reflect.DeepEqual(old.Compose, cur.Compose) || !reflect.DeepEqual(old.Signatures, cur.Signatures)
+		!reflect.DeepEqual(old.Compose, cur.Compose) || !reflect.DeepEqual(old.Signatures, cur.Signatures) ||
+		!reflect.DeepEqual(old.Templates, cur.Templates)
 	prev := map[string]*Account{}
 	for i := range old.Accounts {
 		prev[old.Accounts[i].ID] = &old.Accounts[i]
@@ -91,6 +92,24 @@ func (c *Config) HiddenAccounts() map[mailcore.AccountID]bool {
 	for _, a := range c.Accounts {
 		if a.HideMailboxes {
 			out[mailcore.AccountID(a.ID)] = true
+		}
+	}
+	return out
+}
+
+// SharedMailboxes は、隠したアカウント（hide_mailboxes）から、同じ IMAP の利用者につながる（＝同じ
+// メールボックスを見る）窓に出すアカウントへの対応。無いものは入れない。
+func (c *Config) SharedMailboxes() map[mailcore.AccountID]mailcore.AccountID {
+	out := map[mailcore.AccountID]mailcore.AccountID{}
+	for _, h := range c.Accounts {
+		if !h.HideMailboxes {
+			continue
+		}
+		for _, a := range c.Accounts {
+			if !a.HideMailboxes && a.IMAP.Server == h.IMAP.Server && a.IMAP.Username == h.IMAP.Username {
+				out[mailcore.AccountID(h.ID)] = mailcore.AccountID(a.ID)
+				break
+			}
 		}
 	}
 	return out

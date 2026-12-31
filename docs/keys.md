@@ -23,6 +23,7 @@ Commands available everywhere. Commands of each window are listed with that wind
 | `mail-discard` | Discard the message |
 | `mail-insert-group` | Add everyone of an address-book group (tag) as recipients |
 | `mail-insert-signature` | Choose a signature and insert it |
+| `mail-insert-template` | Choose a template and insert it into the body |
 | `mail-save-eml` | Save the source of the whole mail as an .eml file (in a source buffer, that mail) |
 | `mail-contacts` | Show the address book (an argument filters; #tag) |
 | `mail-contact-edit` | Open an address-book contact (vCard) in the editor; create it if missing |
@@ -239,6 +240,7 @@ Keys of the compose window
   C-c Tab / F3          complete the address
   C-c C-r               group
   C-c C-w               signature
+  C-c C-t               template
 
 [ge editor keys (common ones)]
   C-s                   search

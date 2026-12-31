@@ -45,18 +45,6 @@ func dedupe(d *mailcore.Draft) []string {
 	return removed
 }
 
-func domainOf(addr string) string {
-	if i := strings.LastIndexByte(addr, '@'); i >= 0 {
-		return strings.ToLower(strings.TrimSpace(addr[i+1:]))
-	}
-	return ""
-}
-
-// sameOrg は 2 つのドメインが同じか、一方が他方のサブドメインなら true。
-func sameOrg(a, b string) bool {
-	return a == b || strings.HasSuffix(a, "."+b) || strings.HasSuffix(b, "."+a)
-}
-
 // attachWords は本文にあれば添付を確かめる言葉（小文字で比べる）。
 var attachWords = []string{"添付", "attach", "同封"}
 
@@ -88,10 +76,10 @@ func mentionsAttachment(body string) bool {
 // check は送信前の確認をする（d の重複は除く）。
 func check(d *mailcore.Draft) sendCheck {
 	c := sendCheck{Removed: dedupe(d), NoSubj: strings.TrimSpace(d.Subject) == ""}
-	if from := domainOf(d.From.Address); from != "" {
+	if from := compose.DomainOf(d.From.Address); from != "" {
 		for _, list := range [][]mailcore.Address{d.To, d.Cc, d.Bcc} {
 			for _, a := range list {
-				if dom := domainOf(a.Address); dom != "" && !sameOrg(dom, from) {
+				if dom := compose.DomainOf(a.Address); dom != "" && !compose.SameOrg(dom, from) {
 					c.External = append(c.External, a.Address)
 				}
 			}

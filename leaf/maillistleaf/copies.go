@@ -105,15 +105,15 @@ func (l *Leaf) markFound(op string, found []dedupe.Copy) {
 				l.handleErr(op, err)
 				return
 			}
-			if gen != l.gen || l.query(0, 0).Sort != q.Sort || l.desc != q.Descending || l.unread != (q.Filter != nil) {
+			if gen != l.gen || l.query(0, 0).Sort != q.Sort || l.desc != q.Descending || (l.query(0, 0).Filter != nil) != (q.Filter != nil) {
 				return // 読んでいる間に表示を変えた
 			}
 			in := map[mailcore.MessageID]mailcore.Mailbox{}
 			for _, f := range found {
 				in[f.Message.ID] = f.In
 			}
-			l.filter = "" // 印が絞り込みで隠れないように
-			l.items, l.total = items, len(items)
+			l.filter = ""                        // 印が絞り込みで隠れないように
+			l.items, l.total = items, len(items) // 同じメールボックスなので l.info はそのまま使える
 			l.marked = map[mailcore.MessageID]bool{}
 			first := -1
 			places := map[string]int{}

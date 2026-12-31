@@ -2,6 +2,7 @@ package maildirleaf
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,5 +52,33 @@ func TestSubscribedMark(t *testing.T) {
 	l.Draw(context.Background())
 	if r := row("IN"); !strings.HasPrefix(r, "✓   IN") || !strings.HasSuffix(strings.TrimRight(r, " "), "1") {
 		t.Errorf("narrow row %q", r)
+	}
+}
+
+// 購読のみの表示でも、INBOX・下書き・送信済みは購読していなくても出す。ほかの未購読のものは隠す。
+func TestSubscribedOnlyKeepsSpecial(t *testing.T) {
+	e, _ := setup(t)
+	acct := mailcore.AccountID("home")
+	e.Core.AddMailbox(acct, "Drafts", mailcore.UseDrafts)
+	e.Core.AddMailbox(acct, "Sent", mailcore.UseSent)
+	e.Core.AddMailbox(acct, "Junk", mailcore.UseJunk)
+	for i := range e.Core.Boxes[acct] {
+		e.Core.Boxes[acct][i].Subscribed = false
+	}
+	l := newLeaf(t, e)
+	e.Until(l, "boxes", func() bool { return len(l.boxes[acct]) > 0 && !l.loading })
+	l.DispatchKey(leaftest.Key("Tab"))
+	if !l.subOnly {
+		t.Fatal("Tab did not turn on the subscribed-only view")
+	}
+	var got []mailcore.SpecialUse
+	for _, r := range l.rows {
+		if r.account == acct && r.box != nil {
+			got = append(got, r.box.Use)
+		}
+	}
+	want := []mailcore.SpecialUse{mailcore.UseInbox, mailcore.UseDrafts, mailcore.UseSent}
+	if !slices.Equal(got, want) {
+		t.Errorf("shown %q, want %q", got, want)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -759,6 +760,9 @@ func (l *Leaf) content() (name, text string) {
 			}
 		}
 		hdr("From", compose.FormatAddresses(env.From))
+		if replyElsewhere(env) { // 返信が From と違う所へ行く（一覧にはこちらが出る）
+			add("Reply-To: " + oneLine(compose.FormatAddresses(env.ReplyTo))) // 名前が長いので桁はそろわない
+		}
 		hdr("To", compose.FormatAddresses(env.To))
 		hdr("Cc", compose.FormatAddresses(env.Cc))
 		hdr("Bcc", compose.FormatAddresses(env.Bcc)) // 自分が送ったメールの写し（送信済み）と下書きにある
@@ -875,3 +879,13 @@ func (l *Leaf) UnmarshalWorkspaceData(b json.RawMessage) error {
 }
 
 var _ tree.WorkspaceLeafData = (*Leaf)(nil)
+
+// replyElsewhere は、Reply-To に From に無いアドレスがあれば true（IMAP は Reply-To が無いとき From と同じものを返す）。
+func replyElsewhere(env mailcore.Envelope) bool {
+	for _, r := range env.ReplyTo {
+		if !slices.ContainsFunc(env.From, func(a mailcore.Address) bool { return compose.SameAddress(a.Address, r.Address) }) {
+			return true
+		}
+	}
+	return false
+}

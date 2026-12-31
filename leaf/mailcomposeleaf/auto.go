@@ -530,15 +530,8 @@ func (l *Leaf) InsertSignature() {
 			continue
 		}
 		blocks = append(blocks, b)
-		first := ""
-		for _, line := range strings.Split(b, "\n")[1:] {
-			// 飾りの行（=== など）でない最初の行を見せる
-			if t := strings.TrimSpace(line); strings.Trim(t, "-=_*+~#・─━＝－") != "" {
-				first = "  " + t
-				break
-			}
-		}
-		items = append(items, ui.PickItem{Label: s.Name + first, Value: signatureChoice{s.Name, b}})
+		_, text, _ := strings.Cut(b, "\n")
+		items = append(items, ui.PickItem{Label: s.Name + firstLine(text), Value: signatureChoice{s.Name, b}})
 	}
 	if l.meta.Auto != nil {
 		blocks = append(blocks, l.meta.Auto.Signature)
@@ -547,22 +540,37 @@ func (l *Leaf) InsertSignature() {
 	gen := l.gen
 	ui.Pick.Pick(ui.PickRequest{
 		Prompt: i18n.T("compose.signature.prompt"),
-		Items: func(f string) []ui.PickItem {
-			f = strings.ToLower(strings.TrimSpace(f))
-			var out []ui.PickItem
-			for _, it := range items {
-				if strings.Contains(strings.ToLower(it.Label), f) {
-					out = append(out, it)
-				}
-			}
-			return out
-		},
+		Items:  filterItems(items),
 		Done: func(it ui.PickItem) {
 			if c, ok := it.Value.(signatureChoice); ok && gen == l.gen && l.ownsBuffer() && l.editable() {
 				l.putSignature(c, blocks)
 			}
 		},
 	})
+}
+
+// firstLine は、飾りの行（=== など）でない最初の行を、一覧の名前の後に見せる形で返す。
+func firstLine(text string) string {
+	for _, line := range strings.Split(text, "\n") {
+		if t := strings.TrimSpace(line); strings.Trim(t, "-=_*+~#・─━＝－") != "" {
+			return "  " + t
+		}
+	}
+	return ""
+}
+
+// filterItems は、打った文字を含む項目に絞る（大文字・小文字は区別しない）。
+func filterItems(items []ui.PickItem) func(string) []ui.PickItem {
+	return func(f string) []ui.PickItem {
+		f = strings.ToLower(strings.TrimSpace(f))
+		var out []ui.PickItem
+		for _, it := range items {
+			if strings.Contains(strings.ToLower(it.Label), f) {
+				out = append(out, it)
+			}
+		}
+		return out
+	}
 }
 
 func (l *Leaf) putSignature(c signatureChoice, known []string) {

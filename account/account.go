@@ -37,6 +37,8 @@ type Config struct {
 	Compose Compose `toml:"compose"`
 	// Signatures は選んで入れられる署名。
 	Signatures []Signature `toml:"signature"`
+	// Templates は選んで本文に入れられる定型文。
+	Templates []Template `toml:"template"`
 }
 
 // UI は画面の設定。

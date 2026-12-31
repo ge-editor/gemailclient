@@ -235,7 +235,7 @@ hint row. Every key and command: [keys.md](keys.md).
 | Mailboxes | the cursor shows the mailbox in the list, Enter go to the list window, f filter, u only with unread, Insert create, Delete delete, F2 rename, m move, M-c reconnect, M-n new |
 | List | the cursor shows the message, Enter go to the message window (marks it read), Space mark, m move, d delete, f filter, s search, M-r reply, M-a reply all, M-f forward, M-n new, u read / unread, U unread only, ! flag, o / O sort |
 | Message | Space half page down, M-h all headers, M-t HTML / text, C-c C-s save attachment, C-c C-o open attachment / URL, M-r M-a M-f reply / reply all / forward |
-| Compose | C-c C-c send, C-x C-s save (file and Drafts), C-c C-a attach, C-c C-w signature, C-c C-k discard, C-c Tab (F3) or "," on To / Cc / Bcc lines completes addresses, C-c Tab (F3) on the From line switches the sender to another account |
+| Compose | C-c C-c send, C-x C-s save (file and Drafts), C-c C-a attach, C-c C-w signature, C-c C-t template, C-c C-k discard, C-c Tab (F3) or "," on To / Cc / Bcc lines completes addresses, C-c Tab (F3) on the From line switches the sender to another account |
 
 `M-` can also be typed with `ESC` first (M-r is ESC r).
 
@@ -246,7 +246,7 @@ Mail (headers, addresses, quotes, signature).
 
 A draft in the compose window is text like this (headers you can write: From, To, Cc, Bcc, Reply-To, Subject, Importance,
 Disposition-Notification-To, Attach). The Cc, Bcc, importance, read-receipt request and signature to always insert are set with
-`[compose]` and `[[signature]]` of accounts.toml (1.5 and 1.6 of [configuration.md](configuration.md)).
+`[compose]` and `[[signature]]` of accounts.toml, and templates with `[[template]]` (1.5 to 1.7 of [configuration.md](configuration.md)).
 On a header error when sending or saving, the cursor moves to that line and the reason is shown on the echo line. Before
 sending, the recipients and warnings (no subject, attachment mentioned but missing, external domains, duplicates) are shown
 and you confirm with y/n.

@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -58,6 +59,7 @@ type Leaf struct {
 	allHidden bool               // アカウントはあるが、全部が hide_mailboxes
 	boxes     map[mailcore.AccountID][]mailcore.Mailbox
 	acctErr   map[mailcore.AccountID]error
+	sharedGen map[mailcore.MailboxID]int // onSharedStatus の世代（古い件数を後から入れない）
 	rows      []row
 	cur       ui.Cursor
 	filter    string
@@ -409,6 +411,12 @@ func (l *Leaf) onEvent(ev mailcore.Event) {
 		if ev.Status == nil {
 			return
 		}
+		if env := mailenv.Current(); env != nil {
+			if shown, ok := env.SharedMailboxes[ev.Account]; ok {
+				l.onSharedStatus(env.Core, shown, ev.Mailbox)
+				return
+			}
+		}
 		for i := range l.boxes[ev.Account] {
 			if mb := &l.boxes[ev.Account][i]; mb.ID == ev.Mailbox {
 				st := *ev.Status
@@ -423,6 +431,44 @@ func (l *Leaf) onEvent(ev mailcore.Event) {
 	default:
 		l.Reload()
 	}
+}
+
+// onSharedStatus は、隠したアカウント（hide_mailboxes）のメールボックス id の件数が変わったとき、同じ中身を
+// 見ている窓のアカウント shown の件数を調べ直す。隠したアカウントで下書きを保存したときなど、shown には
+// 見張っていないメールボックスの通知が届かないため。
+func (l *Leaf) onSharedStatus(c mailcore.Core, shown mailcore.AccountID, id mailcore.MailboxID) {
+	if l.sharedGen == nil {
+		l.sharedGen = map[mailcore.MailboxID]int{}
+	}
+	l.sharedGen[id]++
+	gen := l.sharedGen[id]
+	boxes := slices.Clone(l.boxes[shown])
+	l.Go(func(ctx context.Context) func() {
+		src, err := c.Mailbox(ctx, id)
+		if err != nil {
+			return func() {}
+		}
+		i := slices.IndexFunc(boxes, func(mb mailcore.Mailbox) bool { return slices.Equal(mb.Path, src.Path) })
+		if i < 0 {
+			return func() { // まだ一覧に無い
+				if a := l.account(shown); a != nil {
+					l.loadBoxes(*a)
+				}
+			}
+		}
+		st, err := c.Status(ctx, boxes[i].ID)
+		return func() {
+			if err != nil || gen != l.sharedGen[id] {
+				return
+			}
+			for j := range l.boxes[shown] {
+				if mb := &l.boxes[shown][j]; mb.ID == boxes[i].ID {
+					mb.Status = &st
+				}
+			}
+			l.rebuild()
+		}
+	})
 }
 
 // rebuild は行を作り直す（選択している行は同じものを保つ）。
@@ -519,16 +565,31 @@ func (l *Leaf) rebuild() {
 func (l *Leaf) visibleBoxes(a mailcore.AccountID) []mailcore.Mailbox {
 	var out []mailcore.Mailbox
 	for _, mb := range l.boxes[a] {
-		if l.subOnly && !mb.Subscribed && mb.Use != mailcore.UseInbox {
+		if l.subOnly && !mb.Subscribed && !alwaysShown(mb) {
 			continue
 		}
-		if l.unread && unseen(mb) == 0 && l.unreadUnder(a, strings.Join(mb.Path, "\x00")) == 0 {
+		if l.unread && unseen(mb) == 0 && !hasDrafts(mb) && l.unreadUnder(a, strings.Join(mb.Path, "\x00")) == 0 {
 			continue
 		}
 		out = append(out, mb)
 	}
 	ui.SortMailboxes(out)
 	return out
+}
+
+// alwaysShown は、購読していなくても購読のみの表示に出し、薄くもしないメールボックス（INBOX・下書き・送信済み）なら true。
+func alwaysShown(mb mailcore.Mailbox) bool {
+	switch mb.Use {
+	case mailcore.UseInbox, mailcore.UseDrafts, mailcore.UseSent:
+		return true
+	}
+	return false
+}
+
+// hasDrafts は、書きかけのメールがある下書きなら true。下書きは既読として保存され未読の数に出ないので、
+// 未読ありのみの表示でも隠さない。
+func hasDrafts(mb mailcore.Mailbox) bool {
+	return mb.Use == mailcore.UseDrafts && mb.Status != nil && mb.Status.Messages > 0
 }
 
 // unseen はメールボックスの未読の数（まだ分からなければ 0）。
@@ -553,23 +614,29 @@ func (l *Leaf) unreadUnder(a mailcore.AccountID, prefix string) int {
 }
 
 // unreadBadge は行の右に出す未読の数。自分の未読の数と、閉じている階層では下の合計を括弧で
-// （「3 (12)」「(12)」）。どちらも 0 なら ""。
-func (l *Leaf) unreadBadge(r row) (badge string, any bool) {
+// （「3 (12)」「(12)」）。どちらも 0 なら ""。下書きは自分の未読の代わりにメールの総数を出す
+// （既読として保存されるので。上の階層の合計には混ぜない）。unread は未読があるなら true。
+func (l *Leaf) unreadBadge(r row) (badge string, unread bool) {
 	own := 0
 	if r.box != nil {
 		own = unseen(*r.box)
+	}
+	unread = own > 0
+	if r.box != nil && hasDrafts(*r.box) {
+		own = r.box.Status.Messages
 	}
 	kids := 0
 	if r.hasKids && l.collapsed[r.key] {
 		kids = l.unreadUnder(r.account, r.path)
 	}
+	unread = unread || kids > 0
 	switch {
 	case own > 0 && kids > 0:
-		return fmt.Sprintf("%d (%d)", own, kids), true
+		return fmt.Sprintf("%d (%d)", own, kids), unread
 	case own > 0:
-		return fmt.Sprintf("%d", own), true
+		return fmt.Sprintf("%d", own), unread
 	case kids > 0:
-		return fmt.Sprintf("(%d)", kids), true
+		return fmt.Sprintf("(%d)", kids), unread
 	}
 	return "", false
 }
@@ -974,12 +1041,12 @@ func (l *Leaf) Draw(ctx context.Context) bool {
 			if !r.box.Selectable {
 				nst = st.Foreground(ui.StyleDim.GetForeground())
 			}
-			if b, ok := l.unreadBadge(r); ok {
+			var unread bool
+			if badge, unread = l.unreadBadge(r); unread { // 未読の無い下書きの総数は目立たせない
 				nst = nst.Bold(true)
-				badge = b
 				bst = st.Foreground(ui.StyleAccent.GetForeground()).Bold(true)
 			}
-			if !r.box.Subscribed && r.box.Use != mailcore.UseInbox && badge == "" && r.box.Status != nil {
+			if !r.box.Subscribed && !alwaysShown(*r.box) && badge == "" && r.box.Status != nil {
 				nst = nst.Foreground(ui.StyleDim.GetForeground()) // 購読していないものは薄く
 			}
 		} else {

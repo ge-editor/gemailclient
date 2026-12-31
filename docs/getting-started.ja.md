@@ -237,7 +237,7 @@ Provider が動いていないと、メールボックスの窓のアカウン�
 | メールボックス | カーソルで一覧に表示、Enter 一覧の窓へ、f 絞り込み、u 未読があるものだけ、Insert 作成、Delete 削除、F2 改名、m 移動、M-c 再接続、M-n 新規 |
 | 一覧 | カーソルで本文を表示、Enter 本文の窓へ（既読にする）、Space 印、m 移動、d 削除、f 絞り込み、s 検索、M-r 返信、M-a 全員に返信、M-f 転送、M-n 新規、u 既読・未読、U 未読だけ、! フラグ、o・O 並べ替え |
 | 本文 | Space 半画面送る、M-h ヘッダ全表示、M-t HTML とテキスト、C-c C-s 添付を保存、C-c C-o 添付・URL を開く、M-r M-a M-f 返信・全員に返信・転送 |
-| 作成 | C-c C-c 送信、C-x C-s 保存（ファイルと Drafts）、C-c C-a 添付、C-c C-w 署名、C-c C-k 破棄、To・Cc・Bcc の行で C-c Tab（F3）か「,」で宛先の補完、From の行で C-c Tab（F3）なら差出人をほかのアカウントに |
+| 作成 | C-c C-c 送信、C-x C-s 保存（ファイルと Drafts）、C-c C-a 添付、C-c C-w 署名、C-c C-t 定型文、C-c C-k 破棄、To・Cc・Bcc の行で C-c Tab（F3）か「,」で宛先の補完、From の行で C-c Tab（F3）なら差出人をほかのアカウントに |
 
 `M-` は `ESC` を先に押しても打てる（M-r は ESC r）。
 
@@ -246,7 +246,7 @@ Provider が動いていないと、メールボックスの窓のアカウン�
 `.eml` で、ge の言語モード Mail でヘッダ・アドレス・引用・署名が色分けされる。
 
 作成の窓の下書きは次の形のテキスト（書けるヘッダは From・To・Cc・Bcc・Reply-To・Subject・Importance・Disposition-Notification-To・Attach）。
-いつも入れる Cc・Bcc・重要度・開封通知の要求と署名は、accounts.toml の `[compose]` と `[[signature]]` で決められる（[configuration.ja.md](configuration.ja.md) の 1.5・1.6）。
+いつも入れる Cc・Bcc・重要度・開封通知の要求と署名は、accounts.toml の `[compose]` と `[[signature]]` で決められる（定型文は `[[template]]`。[configuration.ja.md](configuration.ja.md) の 1.5〜1.7）。
 ヘッダの誤りは送信・保存のときにその行へカーソルが移り、理由がエコー行に出る。送信の前に、宛先の一覧と、
 件名なし・添付の書き忘れ・外部ドメイン・重複の注意を出して y/n で確かめる。
 

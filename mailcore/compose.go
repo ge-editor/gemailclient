@@ -73,6 +73,14 @@ type Signature struct {
 	Text func() (string, error)
 }
 
+// Template は選んで本文に入れられる定型文。
+type Template struct {
+	Name    string
+	Subject string // 一緒に入れる件名（空なら件名に触れない）
+	// Text は定型文の本文（使うたびに読む。ファイルを直せばすぐ効く）。
+	Text func() (string, error)
+}
+
 // DraftKind は新規・返信・転送の別。
 type DraftKind int
 

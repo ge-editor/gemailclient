@@ -87,6 +87,8 @@ type Leaf struct {
 	unread   bool // 未読だけ（メールボックスの一覧のとき。サーバーで絞る）
 	items    []mailcore.Summary
 	total    int
+	use      mailcore.SpecialUse // 表示しているメールボックスの用途（読み込んでから分かる。検索結果では使わない）
+	info     boxInfo             // 名前の列の通信相手を決めるもの
 	cur      ui.Cursor
 	filter   string
 	marked   map[mailcore.MessageID]bool
@@ -300,6 +302,7 @@ func (l *Leaf) reset() {
 	l.loading, l.loadingMore, l.reloadAgn = false, false, false
 	l.marked = map[mailcore.MessageID]bool{}
 	l.selected = ""
+	l.use, l.info = mailcore.UseNone, boxInfo{}
 }
 
 func (l *Leaf) closeSearch() {
@@ -355,6 +358,9 @@ func (l *Leaf) query(offset, limit int) mailcore.ListQuery {
 		seen := false
 		q.Filter = &mailcore.Criteria{Seen: &seen}
 	}
+	if l.search == "" {
+		q = forUse(q, l.use)
+	}
 	return q
 }
 
@@ -399,17 +405,22 @@ func (l *Leaf) Reload() {
 	l.loads.Go(&l.Run, func(ctx context.Context, stale func() bool) func() {
 		var page mailcore.MessagePage
 		var title string
+		var use mailcore.SpecialUse
+		var info boxInfo
 		env, err := mailenv.Wait(ctx)
 		if err == nil {
 			if search != "" {
 				page, err = env.Core.SearchResults(ctx, search, q)
 			} else {
-				page, err = env.Core.List(ctx, box, q)
-				if err == nil && !stale() {
-					if mb, e := env.Core.Mailbox(ctx, box); e == nil {
-						title = string(mb.Account) + ": " + ui.MailboxPath(mb)
-					}
+				// 用途によって並べ方と絞り方が変わるので、先に調べる（失敗したら List の誤りを出す）
+				if mb, e := env.Core.Mailbox(ctx, box); e == nil {
+					title = string(mb.Account) + ": " + ui.MailboxPath(mb)
+					use = mb.Use
 				}
+				page, err = env.Core.List(ctx, box, forUse(q, use))
+			}
+			if err == nil && !stale() {
+				info = loadBoxInfo(ctx, env.Core, page.Items)
 			}
 		}
 		return func() {
@@ -424,6 +435,7 @@ func (l *Leaf) Reload() {
 			l.loadErr = err
 			if err == nil {
 				l.items, l.total = page.Items, page.Total
+				l.use, l.info = use, info
 				if title != "" && l.search == "" {
 					l.title = title
 				}
@@ -482,12 +494,16 @@ func (l *Leaf) loadMore() {
 	q := l.query(len(l.items), PageSize)
 	l.Go(func(ctx context.Context) func() {
 		var page mailcore.MessagePage
+		var info boxInfo
 		env, err := mailenv.Wait(ctx)
 		if err == nil {
 			if search != "" {
 				page, err = env.Core.SearchResults(ctx, search, q)
 			} else {
 				page, err = env.Core.List(ctx, box, q)
+			}
+			if err == nil {
+				info = loadBoxInfo(ctx, env.Core, page.Items)
 			}
 		}
 		return func() {
@@ -503,6 +519,7 @@ func (l *Leaf) loadMore() {
 				return // 途中で取り直した
 			}
 			l.items = append(l.items, page.Items...)
+			l.info.add(info)
 			l.total = page.Total
 		}
 	})
@@ -580,7 +597,7 @@ func (l *Leaf) visible() []mailcore.Summary {
 	f := strings.ToLower(l.filter)
 	var out []mailcore.Summary
 	for _, it := range l.items {
-		if strings.Contains(strings.ToLower(it.Envelope.Subject), f) || strings.Contains(strings.ToLower(fromText(it)), f) {
+		if strings.Contains(strings.ToLower(it.Envelope.Subject), f) || strings.Contains(strings.ToLower(l.info.partyText(it)), f) {
 			out = append(out, it)
 		}
 	}
@@ -832,10 +849,14 @@ func (l *Leaf) ToggleOrder() {
 }
 
 // ToggleUnread は「未読だけ」を切り替えて一覧を取り直す（メールボックスの一覧のとき。検索結果では使わない）。
-// 読んだメールは、取り直すまで一覧に残る。
+// 読んだメールは、取り直すまで一覧に残る。下書きは既読として保存されるので絞らず、切り替えもしない。
 func (l *Leaf) ToggleUnread() {
 	if l.search != "" {
 		ui.Echo(i18n.T("list.unread.search"))
+		return
+	}
+	if l.use == mailcore.UseDrafts {
+		ui.Echo(i18n.T("list.unread.drafts"))
 		return
 	}
 	l.unread = !l.unread
@@ -854,6 +875,9 @@ func (l *Leaf) sortName() string {
 		if s.key == l.sortKey {
 			n = i18n.T(s.name)
 		}
+	}
+	if l.sortKey == mailcore.SortFrom && l.search == "" && byRecipient(l.use) {
+		n = i18n.T("list.sort.to")
 	}
 	if l.desc {
 		return i18n.T("list.sort.desc", "sort", n)
@@ -957,6 +981,7 @@ func (l *Leaf) Expunge() {
 
 // ---- 描画 ----
 
+// fromText は From の先頭の名前（無ければアドレス）。
 func fromText(s mailcore.Summary) string {
 	if len(s.Envelope.From) == 0 {
 		return ""
@@ -1071,7 +1096,7 @@ func (l *Leaf) Draw(ctx context.Context) bool {
 			date = s.InternalDate
 		}
 		x = p.Text(y, x, ui.Fit(dateText(date, now), dateW)+" ", st.Foreground(ui.StyleDim.GetForeground()))
-		x = p.Text(y, x, ui.Fit(fromText(s), fromW)+" ", tst)
+		x = p.Text(y, x, l.info.partyCell(s, fromW)+" ", tst)
 		subjW := w - x - sizeW - 1
 		subj := s.Envelope.Subject
 		if subj == "" {
@@ -1083,7 +1108,7 @@ func (l *Leaf) Draw(ctx context.Context) bool {
 
 	// モード行
 	ml := " " + i18n.T("list.modeline", "sort", l.sortName())
-	if l.unread && l.search == "" {
+	if l.unread && l.search == "" && l.use != mailcore.UseDrafts {
 		ml += " " + i18n.T("list.unread.tag")
 	}
 	if l.search != "" {

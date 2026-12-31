@@ -119,6 +119,28 @@ Example Inc.
 """
 ```
 
+### 1.7 `[[template]]` (optional; may be repeated)
+
+Chosen with `C-c C-t` in the compose window; it goes into the body at the cursor. Unlike a signature, no separator line `-- ` is added.
+
+| Key | Value | Default | Meaning |
+|---|---|---|---|
+| `name` | string | required | Name shown when choosing. Must be unique |
+| `subject` | string (one line) | — | Subject inserted with it. If there is a subject already, it becomes `template subject; original subject` |
+| `text` | string (`"""` for several lines) | — | The text of the template. Exactly one of this and `file` |
+| `file` | absolute path or `~/…` | — | Template file (UTF-8, up to 64 KiB). Read each time it is used |
+
+```toml
+[[template]]
+name = "Shipped"
+subject = "Your order has been shipped"
+text = """
+Dear 
+
+Your order has been shipped.
+"""
+```
+
 After changing the file, `ESC x mail-reload-config` reloads it (only changed accounts are rebuilt; on error the current settings stay).
 
 ---

@@ -346,3 +346,25 @@ func TestRestoreMissingAccount(t *testing.T) {
 	l2.UnmarshalWorkspaceData(json.RawMessage(`{"message":"home:INBOX#1.999"}`))
 	e.Until(l2, "error", func() bool { return l2.loadErr != nil })
 }
+
+// Reply-To は From と違うときだけ出す。
+func TestShowReplyTo(t *testing.T) {
+	e, _, _ := setup(t)
+	box := e.Core.AddMailbox("home", "Archive/返信先", "")
+	add := func(text, replyTo string) mailcore.MessageID {
+		return e.Core.AddMail(box, &fakecore.Mail{Summary: mailcore.Summary{Envelope: mailcore.Envelope{Subject: "件",
+			From: []mailcore.Address{{Name: "店", Address: "shop@example.jp"}}, ReplyTo: []mailcore.Address{{Address: replyTo}}}}, Text: text})
+	}
+	other, same := add("違う返信先", "guest@example.org"), add("同じ返信先", "Shop@example.jp")
+	l := newLeaf(t, e)
+	l.Show(other)
+	e.Until(l, "other", func() bool { return strings.Contains(l.Text(), "違う返信先") })
+	if s := l.Text(); !strings.Contains(s, "From:    店 <shop@example.jp>\nReply-To: guest@example.org\n") {
+		t.Errorf("message:\n%s", s)
+	}
+	l.Show(same)
+	e.Until(l, "same", func() bool { return strings.Contains(l.Text(), "同じ返信先") })
+	if strings.Contains(l.Text(), "Reply-To") {
+		t.Errorf("message:\n%s", l.Text())
+	}
+}

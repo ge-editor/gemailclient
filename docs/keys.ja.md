@@ -22,6 +22,7 @@ ge 自身の ESC x のコマンド、本文・作成の窓の中の編集キー�
 | `mail-discard` | 作成をやめる |
 | `mail-insert-group` | アドレス帳のグループ（タグ）の全員を宛先に足す |
 | `mail-insert-signature` | 署名を選んで入れる |
+| `mail-insert-template` | 定型文を選んで本文に入れる |
 | `mail-save-eml` | メール全体の原文を .eml ファイルに保存する（原文のバッファではそのメール） |
 | `mail-contacts` | アドレス帳の一覧を出す（引数で絞り込み、#タグ） |
 | `mail-contact-edit` | アドレス帳の連絡先（vCard）をエディタで開く。無ければ作る |
@@ -238,6 +239,7 @@ ESC x のコマンド（この窓で）
   C-c Tab / F3          宛先の補完
   C-c C-r               グループ
   C-c C-w               署名
+  C-c C-t               定型文
 
 【ge のエディタのキー（代表的なもの）】
   C-s                   検索

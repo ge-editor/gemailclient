@@ -73,18 +73,20 @@ func (s *session) env() *mailenv.Env {
 	defer s.mu.Unlock()
 	b := s.built
 	e := &mailenv.Env{Core: b.Core, Composer: b.Composer, Drafts: b.Composer,
-		Senders:        map[mailcore.AccountID]mailcore.Sender{},
-		Close:          s.close,
-		ContactsPath:   s.cfg.AddressBook.Path,
-		AskAddContacts: s.cfg.AddressBook.AskOnSendEnabled(),
-		Compose:        s.cfg.ComposeDefaults(),
-		Signatures:     s.cfg.SignatureList(),
-		Warnings:       s.cfg.Warnings(),
-		HiddenAccounts: s.cfg.HiddenAccounts(),
-		Rules:          s.rules.GetErr,
-		RulesPath:      s.rules.Path,
-		SameStore:      s.cfg.SameStore(),
-		Spam:           s.spam}
+		Senders:         map[mailcore.AccountID]mailcore.Sender{},
+		Close:           s.close,
+		ContactsPath:    s.cfg.AddressBook.Path,
+		AskAddContacts:  s.cfg.AddressBook.AskOnSendEnabled(),
+		Compose:         s.cfg.ComposeDefaults(),
+		Signatures:      s.cfg.SignatureList(),
+		Templates:       s.cfg.TemplateList(),
+		Warnings:        s.cfg.Warnings(),
+		HiddenAccounts:  s.cfg.HiddenAccounts(),
+		SharedMailboxes: s.cfg.SharedMailboxes(),
+		Rules:           s.rules.GetErr,
+		RulesPath:       s.rules.Path,
+		SameStore:       s.cfg.SameStore(),
+		Spam:            s.spam}
 	for id, snd := range b.Senders {
 		e.Senders[id] = snd
 	}

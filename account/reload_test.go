@@ -103,3 +103,15 @@ func TestWarnings(t *testing.T) {
 		t.Errorf("real config: %q", w)
 	}
 }
+
+// 隠したアカウントは、IMAP の server と username が同じ、窓に出すアカウントに対応する。
+func TestSharedMailboxes(t *testing.T) {
+	a := func(id, server, user string, hide bool) Account {
+		return Account{ID: id, HideMailboxes: hide, IMAP: Server{Server: server, Username: user}}
+	}
+	c := &Config{Accounts: []Account{a("h1", "s:1", "u", true), a("shown", "s:1", "u", false), a("h2", "s:1", "other", true),
+		a("h3", "s:2", "u", true), a("lone", "s:1", "v", false)}}
+	if m := c.SharedMailboxes(); len(m) != 1 || m["h1"] != "shown" {
+		t.Errorf("shared %v", m)
+	}
+}

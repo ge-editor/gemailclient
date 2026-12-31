@@ -111,7 +111,7 @@ mail-reload-config` reloads and rebuilds only what changed:
 | nothing | nothing ("No changes in the settings") |
 | only `[account.smtp]` of an account | only that account's sending (Sender). The IMAP connection stays |
 | accounts added / removed / reordered, `[account.imap]`, address, from_name, name, delete, watch, trash, sent | everything including Core (Core holds all accounts together, so every account reconnects) |
-| `[ui]`, `[addressbook]`, `[compose]`, `[account.compose]`, `[[signature]]`, an account's hide_mailboxes | applied without rebuilding (drafts being written are not changed) |
+| `[ui]`, `[addressbook]`, `[compose]`, `[account.compose]`, `[[signature]]`, `[[template]]`, an account's hide_mailboxes | applied without rebuilding (drafts being written are not changed) |
 
 - Before rebuilding it waits for messages being sent to finish (queued, unsent messages stay in the state directory and the
   rebuilt Sender sends them). Mail operations during the rebuild wait until it is done.
@@ -283,7 +283,7 @@ row (fewer in a low window; at the top and the bottom the selection reaches the 
 | ← → / - + | fold / unfold |
 | f | start typing a name filter ("Filtering" below) |
 | Tab | show only subscribed mailboxes |
-| u | show only mailboxes with unread messages (parents with unread children stay; "with unread only" on the mode line; saved in the workspace) |
+| u | show only mailboxes with unread messages (parents with unread children and a Drafts that has messages stay; "with unread only" on the mode line; saved in the workspace) |
 | Insert / Delete / F2 / S | create (under the selected one) / delete (confirmation; not INBOX) / rename (under the same parent) / toggle subscription |
 | m | move, with the mailboxes under it, below another mailbox of the same account or to the top level ("Moving a mailbox" below; not INBOX) |
 | C-l / M-n | fetch again / new message |
@@ -294,9 +294,15 @@ Unread counts are shown at the right of each mailbox row (UNSEEN of STATUS; noth
 intermediate levels, accounts) also show the total unread of all mailboxes below them in parentheses (`3 (12)` for 3 of its
 own and 12 below, `(12)` when it has none itself). The total counts every mailbox regardless of subscribed-only and
 unread-only. On an account row, the connection state or warnings take precedence.
+The Drafts row (\\Drafts) shows the total number of messages instead of the unread count (nothing when 0), because drafts
+are saved as read. This total is dim and is not added to the unread totals of collapsed levels.
+Saving, sending or deleting with a `hide_mailboxes` account on the same Maildir also updates the counts of the account shown
+(accounts with the same IMAP server and username).
 
 Subscribed mailboxes have a `✓` at the left edge of the row (in the indentation). S changes it at once, without waiting for
 the list to be fetched again.
+INBOX, Drafts and Sent (SPECIAL-USE \\Drafts and \\Sent) are always shown in the subscribed-only view (Tab), even when not
+subscribed.
 
 #### Moving a mailbox
 
@@ -380,7 +386,7 @@ none are marked.
 | | Space / C-@ | mark (set / clear and go to the next row) |
 | | m | move (choose the destination in a popup; "Move / copy destination" below) |
 | | d | delete (confirmation for 2 or more; the delete policy is Core's setting) |
-| | f | filter (subject, sender; loaded messages only; "Filtering" above) |
+| | f | filter (subject, correspondent; loaded messages only; "Filtering" above) |
 | | s / C-s | search (this mailbox, server-side) |
 | | M-r / ESC r | reply |
 | | M-a / ESC a | reply all |
@@ -389,9 +395,9 @@ none are marked.
 | | u | read / unread |
 | | ! | flag |
 | | c | copy (same popup as move) |
-| | o | sort key (arrival, date, sender, subject, size) |
+| | o | sort key (arrival, date, sender, subject, size; recipient instead of sender in Drafts and Sent) |
 | | O | ascending / descending |
-| | U | unread only (filtered by the server; [unread only] on the mode line; saved in the workspace; messages you read stay until reloaded; not available for search results; added 2026-12-22) |
+| | U | unread only (filtered by the server; [unread only] on the mode line; saved in the workspace; messages you read stay until reloaded; not available for search results; Drafts always shows everything, because drafts are saved as read; added 2026-12-22) |
 | | R | apply the sorting rules (same as ESC x `mail-apply-rules`: the marked messages, or all in this mailbox; shows counts and destinations to confirm. [rules.md](rules.md); added 2026-12-23) |
 | | J | junk / not junk (see "Junk and not junk" below; added 2026-12-23) |
 | | z / C-_ | undo moving messages (see "Undoing a move" below; C-_ is what terminals send for C-/; added 2026-12-23) |
@@ -558,9 +564,25 @@ and the mail keys are bound on top (the mail key wins on a conflict). Nothing is
 - Closing the compose window leaves the draft buffer in ge's buffer list (C-x b returns to it; ge's quit confirmation asks about
   it). ESC x `mail-send` etc. also work on a draft opened in an ordinary editorleaf window (it is reopened in a compose window first).
 
+#### The name column (correspondent)
+
+The name column shows the person you are corresponding with (`maillistleaf/party.go`).
+
+| Mailbox | Shows |
+|---|---|
+| INBOX | Reply-To, or From when there is none |
+| Drafts, Sent | To (Cc, then Bcc when empty; "(no recipient)" when all are) |
+| others | as for Drafts when From is the address of one of the accounts, otherwise as for INBOX |
+
+- In search results, each message follows the mailbox it is in.
+- With two or more recipients it is "Yamada +2". When the column is too narrow, the name is cut.
+- From is shown in spite of a Reply-To when the Reply-To is also in To or Cc (mailing lists), and when the Reply-To has no name,
+  From has one and the domains are the same, subdomains included (newsletters and the like).
+- Sorting by sender is done by the server on From, so it may not match rows that show a Reply-To or a recipient.
+
 ### Message (mailpreviewleaf)
 
-A read-only buffer: headers (From, To, Cc, Bcc, Date, Subject, flag and answered marks), an empty line or a separator such as
+A read-only buffer: headers (From, Reply-To when it differs from From, To, Cc, Bcc, Date, Subject, flag and answered marks), an empty line or a separator such as
 `-- HTML shown as text --`, the body, and the attachment list at the end. The mode line's file name is the subject.
 
 | Key | Action |
@@ -662,6 +684,7 @@ with that From). The account is decided from the current settings and the From a
 | C-c Tab / F3 | address completion (address book candidates on To, Cc, Bcc and Reply-To lines, account addresses on the From line; "Address completion" below; ge's LSP completion elsewhere) |
 | C-c C-r | add every member of an address book group (tag) to the recipients ("Address book" below) |
 | C-c C-w | choose a signature to insert, replace or remove ("Automatic values and signatures" below) |
+| C-c C-t | choose a template and insert it into the body, with its subject if it has one ("Templates" below) |
 
 The minibuffer for choosing files (attachments, attachment destinations; also C-c C-s of the message window) works like ge's C-x
 C-f: the contents of the typed path's directory appear in a popupmenu, filtered by the typed name (names starting with it, then
@@ -738,7 +761,21 @@ removed, so there is only one. With the cursor in the headers or inside that sig
 with no signature yet, the new one goes where the initial one would). "(no signature)" removes it. A signature you wrote by hand
 is not touched.
 
-The headers sent:
+#### Templates
+
+C-c C-t (ESC x `mail-insert-template`) lists the templates (1.7 of [configuration.md](configuration.md)) in a popup (type to
+filter, Enter to choose). The chosen template goes into the body at the cursor (at the start of the body if the cursor is in the headers).
+
+- No separator line `-- ` is added. Signatures are not touched, and you can insert any number of templates.
+- A template of several lines is put on lines of its own, with the cursor at its start (to fill in a name, for example). A one-line
+  template goes in even in the middle of a line, with the cursor after it.
+- The `subject` of the template goes before the current subject: `template subject; original subject` (for example
+  `Your order has been shipped; Re: My order`). With an empty subject, only the template's is put in. If a template's subject
+  is already at the front, it is replaced, not repeated.
+- One C-_ undoes both the body and the subject.
+
+#### Headers sent
+
 
 | Compose window | Headers sent |
 |---|---|

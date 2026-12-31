@@ -25,7 +25,7 @@ message, compose, address book), and `imapprovider`, a small server that serves 
 - **Writing**
   - New, reply, reply-all, forward, attachments, drafts (saved to the IMAP Drafts mailbox).
   - Address completion from the address book and send history, ISO-2022-JP sending.
-  - Choosing a signature to insert, and Cc, Bcc, importance and read-receipt request to always add (global and per account).
+  - Choosing a signature or a text template (with its subject) to insert, and Cc, Bcc, importance and read-receipt request to always add (global and per account).
   - Sending asks for confirmation, and a crash never silently sends a message twice.
 - **Managing**
   - Create, rename, move, delete and subscribe to mailboxes. Flags and keywords, delete to Trash, copy and move, undo of moves (`z`).

@@ -108,3 +108,46 @@ func TestComposeErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestTextTemplates(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "t.txt")
+	good := "[[template]]\nname = \" A \"\nsubject = \" 件名 \"\ntext = \"\"\"\n様\n\"\"\"\n[[template]]\nname = \"B\"\nfile = \"" + file + "\"\n"
+	c, err := loadText(t, composeTOML2(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := c.TemplateList()
+	if len(l) != 2 || l[0].Name != "A" || l[0].Subject != "件名" || l[1].Subject != "" {
+		t.Fatalf("%+v", l)
+	}
+	if s, err := l[0].Text(); err != nil || s != "様\n" {
+		t.Errorf("%q %v", s, err)
+	}
+	if _, err := l[1].Text(); err == nil || !strings.Contains(err.Error(), `template "B"`) {
+		t.Errorf("missing file: %v", err)
+	}
+	os.WriteFile(file, []byte("x\n"), 0600)
+	if s, err := l[1].Text(); err != nil || s != "x\n" {
+		t.Errorf("%q %v", s, err)
+	}
+	old, err := loadText(t, composeTOML2(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ch := Compare(old, c); !ch.Other || ch.Core {
+		t.Errorf("changes %+v", ch)
+	}
+	for _, r := range [][3]string{
+		{`name = "B"`, `name = "A"`, "duplicate"},
+		{`subject = " 件名 "`, `subject = "a\nBcc: x@y.jp"`, "one line"},
+		{`name = " A "`, ``, "name is required"},
+		{`file = "` + file + `"`, ``, "exactly one"},
+	} {
+		if _, err := loadText(t, composeTOML2(strings.Replace(good, r[0], r[1], 1))); err == nil || !strings.Contains(err.Error(), "template") || !strings.Contains(err.Error(), r[2]) {
+			t.Errorf("%s: %v", r[1], err)
+		}
+	}
+}
+
+// composeTOML2 は composeTOML に s を足したもの。
+func composeTOML2(s string) string { return strings.Replace(composeTOML, "FILE", "/x", 1) + s }

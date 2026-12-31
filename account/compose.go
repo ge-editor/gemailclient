@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/ge-editor/gemailclient/mailcore"
@@ -34,24 +35,31 @@ type Signature struct {
 	File string `toml:"file"` // UTF-8 のテキスト。使うたびに読む
 }
 
+// Template は定型文 1 つ。Text と File のどちらか 1 つ。
+type Template struct {
+	Name    string `toml:"name"`
+	Subject string `toml:"subject"` // 一緒に入れる件名（空なら件名に触れない）
+	Text    string `toml:"text"`
+	File    string `toml:"file"` // UTF-8 のテキスト。使うたびに読む
+}
+
 func (c *Config) normalizeCompose() error {
 	names := map[string]bool{}
 	for i := range c.Signatures {
 		s := &c.Signatures[i]
-		s.Name = strings.TrimSpace(s.Name)
-		if s.Name == "" || strings.ContainsAny(s.Name, "\r\n\t") {
-			return fmt.Errorf("signature %d: name is required (one line)", i+1)
+		if err := normalizeText("signature", i, names, &s.Name, s.Text, &s.File); err != nil {
+			return err
 		}
-		if names[s.Name] {
-			return fmt.Errorf("signature %q: duplicate name", s.Name)
+	}
+	templates := map[string]bool{}
+	for i := range c.Templates {
+		t := &c.Templates[i]
+		if err := normalizeText("template", i, templates, &t.Name, t.Text, &t.File); err != nil {
+			return err
 		}
-		names[s.Name] = true
-		s.File = expandHome(strings.TrimSpace(s.File))
-		if (strings.TrimSpace(s.Text) != "") == (s.File != "") {
-			return fmt.Errorf("signature %q: needs exactly one of text and file", s.Name)
-		}
-		if s.File != "" && !filepath.IsAbs(s.File) {
-			return fmt.Errorf("signature %q: file must be absolute or start with ~/: %q", s.Name, s.File)
+		t.Subject = strings.TrimSpace(t.Subject)
+		if strings.ContainsFunc(t.Subject, unicode.IsControl) {
+			return fmt.Errorf("template %q: subject must be one line", t.Name)
 		}
 	}
 	if err := c.Compose.check(names); err != nil {
@@ -61,6 +69,26 @@ func (c *Config) normalizeCompose() error {
 		if err := c.Accounts[i].Compose.check(names); err != nil {
 			return fmt.Errorf("account %s: compose: %w", c.Accounts[i].ID, err)
 		}
+	}
+	return nil
+}
+
+// normalizeText は署名・定型文（kind）の i 番目の name・text・file を確かめて整える。
+func normalizeText(kind string, i int, names map[string]bool, name *string, text string, file *string) error {
+	*name = strings.TrimSpace(*name)
+	if *name == "" || strings.ContainsAny(*name, "\r\n\t") {
+		return fmt.Errorf("%s %d: name is required (one line)", kind, i+1)
+	}
+	if names[*name] {
+		return fmt.Errorf("%s %q: duplicate name", kind, *name)
+	}
+	names[*name] = true
+	*file = expandHome(strings.TrimSpace(*file))
+	if (strings.TrimSpace(text) != "") == (*file != "") {
+		return fmt.Errorf("%s %q: needs exactly one of text and file", kind, *name)
+	}
+	if *file != "" && !filepath.IsAbs(*file) {
+		return fmt.Errorf("%s %q: file must be absolute or start with ~/: %q", kind, *name, *file)
 	}
 	return nil
 }
@@ -157,34 +185,46 @@ func (c *Config) ComposeDefaults() map[mailcore.AccountID]mailcore.ComposeDefaul
 func (c *Config) SignatureList() []mailcore.Signature {
 	var out []mailcore.Signature
 	for _, s := range c.Signatures {
-		out = append(out, mailcore.Signature{Name: s.Name, Text: s.read})
+		out = append(out, mailcore.Signature{Name: s.Name, Text: textReader("signature", s.Name, s.Text, s.File)})
 	}
 	return out
 }
 
-// maxSignature は署名のファイルの大きさの上限（違うファイルを指したときに、全部を読み込まない）。
-const maxSignature = 64 << 10
+// TemplateList は定型文の一覧（設定の順）。
+func (c *Config) TemplateList() []mailcore.Template {
+	var out []mailcore.Template
+	for _, t := range c.Templates {
+		out = append(out, mailcore.Template{Name: t.Name, Subject: t.Subject, Text: textReader("template", t.Name, t.Text, t.File)})
+	}
+	return out
+}
 
-func (s Signature) read() (string, error) {
-	if s.File == "" {
-		return s.Text, nil
+// maxText は署名・定型文のファイルの大きさの上限（違うファイルを指したときに、全部を読み込まない）。
+const maxText = 64 << 10
+
+// textReader は署名・定型文（kind）の本文を読む関数。file が空なら text。
+func textReader(kind, name, text, file string) func() (string, error) {
+	return func() (string, error) {
+		if file == "" {
+			return text, nil
+		}
+		fi, err := os.Stat(file)
+		if err != nil {
+			return "", fmt.Errorf("%s %q: %w", kind, name, err)
+		}
+		if !fi.Mode().IsRegular() || fi.Size() > maxText {
+			return "", fmt.Errorf("%s %q: %s is not a text file of up to 64 KiB", kind, name, file)
+		}
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return "", fmt.Errorf("%s %q: %w", kind, name, err)
+		}
+		if !utf8.Valid(b) {
+			return "", fmt.Errorf("%s %q: %s is not UTF-8", kind, name, file)
+		}
+		if strings.TrimSpace(string(b)) == "" {
+			return "", fmt.Errorf("%s %q: %s is empty", kind, name, file)
+		}
+		return string(b), nil
 	}
-	fi, err := os.Stat(s.File)
-	if err != nil {
-		return "", fmt.Errorf("signature %q: %w", s.Name, err)
-	}
-	if !fi.Mode().IsRegular() || fi.Size() > maxSignature {
-		return "", fmt.Errorf("signature %q: %s is not a text file of up to 64 KiB", s.Name, s.File)
-	}
-	b, err := os.ReadFile(s.File)
-	if err != nil {
-		return "", fmt.Errorf("signature %q: %w", s.Name, err)
-	}
-	if !utf8.Valid(b) {
-		return "", fmt.Errorf("signature %q: %s is not UTF-8", s.Name, s.File)
-	}
-	if strings.TrimSpace(string(b)) == "" {
-		return "", fmt.Errorf("signature %q: %s is empty", s.Name, s.File)
-	}
-	return string(b), nil
 }

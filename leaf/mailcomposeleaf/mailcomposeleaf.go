@@ -14,6 +14,7 @@
 //	C-c C-a             ファイルを添付（ge の C-x C-f と同じ選び方。Attach: の行を足す）
 //	C-c C-o / C-c C-s   Attach: の行のファイルを開く / 別の場所に保存
 //	C-c C-w             署名を選んで入れる（入っている署名は入れ替える）
+//	C-c C-t             定型文を選んで本文に入れる（件名があれば件名も）
 //	C-c C-k             作成をやめる（確かめる）
 //
 // 同じことをする Ex コマンド mail-send・mail-save-draft・mail-attach・mail-discard は、
@@ -281,6 +282,7 @@ func (l *Leaf) keyDefs() []ui.KeyDef {
 		{Keys: []string{"Ctrl+C Tab", "F3"}, Label: "compose.key.complete", Hint: true, Fn: l.Complete},
 		{Keys: []string{"Ctrl+C Ctrl+R"}, Label: "compose.key.group", Hint: true, Fn: l.InsertGroup}, // アドレス帳のタグの全員を宛先に
 		{Keys: []string{"Ctrl+C Ctrl+W"}, Label: "compose.key.signature", Hint: true, Fn: l.InsertSignature},
+		{Keys: []string{"Ctrl+C Ctrl+T"}, Label: "compose.key.template", Hint: true, Fn: l.InsertTemplate},
 		{Group: "key.group.ge", Keys: []string{"Ctrl+S"}, Label: "key.ge.search"},
 		{Keys: []string{"Ctrl+Space"}, Label: "key.ge.mark"},
 		{Keys: []string{"Alt+w", "Ctrl+W"}, Label: "key.ge.copycut"},
@@ -436,6 +438,7 @@ func GlobalCommands() []ui.Command {
 		cmd("mail-discard", "compose.cmd.discard", "discard", (*Leaf).Discard),
 		cmd("mail-insert-group", "compose.cmd.group", "group", (*Leaf).InsertGroup),
 		cmd("mail-insert-signature", "compose.cmd.signature", "signature", (*Leaf).InsertSignature),
+		cmd("mail-insert-template", "compose.cmd.template", "template", (*Leaf).InsertTemplate),
 	}
 }
 
@@ -465,6 +468,8 @@ func (l *Leaf) do(then string) {
 		l.InsertGroup()
 	case "signature":
 		l.InsertSignature()
+	case "template":
+		l.InsertTemplate()
 	}
 }
 

@@ -100,6 +100,19 @@ password_file = "~/.config/gemail/home.pass"   # exactly one, as for IMAP
 # file = "~/.config/gemail/signature-en.txt"
 
 # ---------------------------------------------------------------------------
+# Templates (optional; [[template]] may be repeated. Inserted into the body with C-c C-t in the compose window)
+# ---------------------------------------------------------------------------
+# Exactly one of text (written here) and file (a UTF-8 file). With subject, the subject is inserted too.
+# [[template]]
+# name = "Shipped"
+# subject = "Your order has been shipped"
+# text = """
+# Dear 
+#
+# Your order has been shipped.
+# """
+
+# ---------------------------------------------------------------------------
 # Address book (optional)
 # ---------------------------------------------------------------------------
 [addressbook]
