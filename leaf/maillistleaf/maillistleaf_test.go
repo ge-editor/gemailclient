@@ -83,7 +83,7 @@ func TestListShowAndIDsOnly(t *testing.T) {
 	l.ShowMailbox(inbox)
 	e.Until(l, "list", func() bool { return strings.Contains(e.Text(), "見積書") })
 	text := e.Text()
-	for _, want := range []string{"home: INBOX", " N @  12/12", "佐藤", "見積書", "12/12 09:00", "1.5K", "[一覧] 到着順", "1/3"} {
+	for _, want := range []string{"自宅: INBOX", " N @  12/12", "佐藤", "見積書", "12/12 09:00", "1.5K", "[一覧] 到着順", "1/3"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("screen lacks %q:\n%s", want, text)
 		}

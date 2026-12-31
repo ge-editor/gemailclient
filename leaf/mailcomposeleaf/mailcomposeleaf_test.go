@@ -371,7 +371,7 @@ func TestNoSender(t *testing.T) {
 	edit(t, l, "To: \n", "To: a@example.com\n")
 	e.Prompt.Yes = true
 	l.Send()
-	e.Until(l, "no smtp", func() bool { return strings.Contains(e.LastEcho(), "SMTP") })
+	e.Until(l, "no smtp", func() bool { return strings.Contains(e.LastEcho(), "アカウント 自宅 に送信（SMTP）") })
 	if l.sending || len(fs.submitted) != 0 {
 		t.Error("submitted without a sender")
 	}

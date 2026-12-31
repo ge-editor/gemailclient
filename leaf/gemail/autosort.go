@@ -52,6 +52,7 @@ func (s *session) startSorter() {
 	s.spam.Close()
 	s.spam = spam.New(spam.Options{ConfigPath: filepath.Join(filepath.Dir(s.path), spam.FileName),
 		DB: filepath.Join(s.dir, spam.DBName), Contacts: s.contactsPath(), Logf: s.logger.Printf})
+	cfg := s.cfg // name が変われば作り直すので、この設定のものでよい
 	s.sorter = autosort.Start(autosort.Options{
 		Core:     s.built.Core,
 		Rules:    s.rules.Get,
@@ -61,7 +62,7 @@ func (s *session) startSorter() {
 		StateDir: s.dir,
 		Logger:   s.logger,
 		OnApply: func(a mailcore.AccountID, p autosort.Plan, r autosort.Result) {
-			mailenv.Announce(maillistleaf.ResultText(string(a), p, r, i18n.T("autosort.new")))
+			mailenv.Announce(maillistleaf.ResultText(cfg.AccountName(string(a)), p, r, i18n.T("autosort.new")))
 		},
 	})
 }

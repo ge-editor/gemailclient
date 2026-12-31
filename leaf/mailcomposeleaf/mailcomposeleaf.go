@@ -1101,7 +1101,7 @@ func (l *Leaf) submit(d mailcore.Draft) {
 		if err == nil {
 			s = env.Senders[d.Account]
 			if s == nil {
-				err = errors.New(i18n.T("compose.err.nosmtp", "account", string(d.Account)))
+				err = errors.New(i18n.T("compose.err.nosmtp", "account", mailenv.AccountName(ctx, env.Core, d.Account)))
 			}
 		}
 		// 保存した下書きが古ければ保存し直す（送信後に Sender が下書きを消す）

@@ -86,6 +86,14 @@ func (c *Config) Account(id string) *Account {
 	return nil
 }
 
+// AccountName は ID のアカウントの表示名（無ければ ID）。
+func (c *Config) AccountName(id string) string {
+	if a := c.Account(id); a != nil && a.Name != "" {
+		return a.Name
+	}
+	return id
+}
+
 // HiddenAccounts はメールボックスの窓に出さないアカウント（hide_mailboxes = true）。
 func (c *Config) HiddenAccounts() map[mailcore.AccountID]bool {
 	out := map[mailcore.AccountID]bool{}

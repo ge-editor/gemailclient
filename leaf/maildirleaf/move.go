@@ -25,10 +25,7 @@ func (l *Leaf) MoveMailbox() {
 		return
 	}
 	mb := *sel
-	name := string(acct)
-	if a := l.account(acct); a != nil && a.DisplayName != "" {
-		name = a.DisplayName
-	}
+	name := l.accountName(acct)
 	boxes := slices.Clone(l.boxes[acct]) // 購読のみなどの表示にかかわらず全部
 	ui.SortMailboxes(boxes)
 	ui.Pick.Pick(ui.PickRequest{

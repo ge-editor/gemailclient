@@ -732,6 +732,14 @@ func (l *Leaf) account(id mailcore.AccountID) *mailcore.Account {
 	return nil
 }
 
+// accountName はアカウントの表示名（無ければ ID）。
+func (l *Leaf) accountName(id mailcore.AccountID) string {
+	if a := l.account(id); a != nil && a.DisplayName != "" {
+		return a.DisplayName
+	}
+	return string(id)
+}
+
 // needsConnect は、接続できずにいる（再接続を待っている、認証エラー）アカウントなら true。
 func needsConnect(a mailcore.Account) bool {
 	return a.State == mailcore.AccountError || (a.State == mailcore.AccountOffline && a.LastError != nil)
@@ -748,7 +756,7 @@ func (l *Leaf) ConnectSelected() {
 }
 
 func (l *Leaf) connect(id mailcore.AccountID) {
-	ui.Echo(i18n.T("dir.connecting", "account", id))
+	ui.Echo(i18n.T("dir.connecting", "account", l.accountName(id)))
 	l.Go(func(ctx context.Context) func() {
 		env, err := mailenv.Wait(ctx)
 		if err == nil {
@@ -844,7 +852,7 @@ func (l *Leaf) CreateMailbox() {
 		return
 	}
 	var parent mailcore.MailboxID
-	where := i18n.T("dir.create.top", "account", string(acct))
+	where := i18n.T("dir.create.top", "account", l.accountName(acct))
 	if mb != nil {
 		parent = mb.ID
 		where = i18n.T("dir.create.under", "parent", strings.Join(mb.Path, "/"))

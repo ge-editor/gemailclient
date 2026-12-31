@@ -103,7 +103,7 @@ func TestReloadConfig(t *testing.T) {
 	writeConf(t, conf, "me@home.arpa", "127.0.0.1:2526", "")
 	waitFor(t, "notice", func() bool { return mailenv.Notice() == ChangedNotice() })
 	msg, err := ReloadConfig(context.Background())
-	if err != nil || msg != "設定を読み直しました（送信を作り直したアカウント: home（127.0.0.1:2526））" {
+	if err != nil || msg != "設定を読み直しました（送信を作り直したアカウント: 自宅（127.0.0.1:2526））" {
 		t.Errorf("smtp: %q %v", msg, err)
 	}
 	env1 := mailenv.Current()
@@ -140,7 +140,7 @@ func TestReloadConfig(t *testing.T) {
 	// 3. address を変える（見本のドメイン）：Core から作り直し、注意が付く
 	writeConf(t, conf, "me@example.jp", "127.0.0.1:2526", "")
 	msg, err = ReloadConfig(context.Background())
-	if err != nil || !strings.HasPrefix(msg, "設定を読み直しました（作り直したアカウント: home。") || !strings.HasSuffix(msg, "注意 1 件（メールボックスの窓のアカウントの行）") {
+	if err != nil || !strings.HasPrefix(msg, "設定を読み直しました（作り直したアカウント: 自宅。") || !strings.HasSuffix(msg, "注意 1 件（メールボックスの窓のアカウントの行）") {
 		t.Errorf("core: %q %v", msg, err)
 	}
 	env2 := mailenv.Current()

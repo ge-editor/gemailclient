@@ -323,3 +323,14 @@ func Shutdown() error {
 	}
 	return nil
 }
+
+// AccountName はアカウントの表示名（無ければ ID）。画面に出すときに使う（照合は ID で行う）。
+func AccountName(ctx context.Context, c mailcore.Core, id mailcore.AccountID) string {
+	accts, _ := c.Accounts(ctx)
+	for _, a := range accts {
+		if a.ID == id && a.DisplayName != "" {
+			return a.DisplayName
+		}
+	}
+	return string(id)
+}

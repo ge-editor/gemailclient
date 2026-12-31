@@ -198,6 +198,14 @@ func (s *session) reload(ctx context.Context) (msg string, coreChanged bool, err
 	if err := account.Check(cfg); err != nil {
 		return "", false, err
 	}
+	// name は画面に出す名前（消えたアカウントは前の設定から）
+	prev := s.cfg
+	name := func(id string) string {
+		if cfg.Account(id) == nil {
+			return prev.AccountName(id)
+		}
+		return cfg.AccountName(id)
+	}
 	old := s.built
 	switch {
 	case ch.None():
@@ -224,7 +232,11 @@ func (s *session) reload(ctx context.Context) (msg string, coreChanged bool, err
 		s.cfg = cfg
 		s.startSorter()
 		coreChanged = true
-		msg = i18n.T("gemail.reload.core", "accounts", strings.Join(ch.CoreAccounts, ", "))
+		var names []string
+		for _, id := range ch.CoreAccounts {
+			names = append(names, name(id))
+		}
+		msg = i18n.T("gemail.reload.core", "accounts", strings.Join(names, ", "))
 	default:
 		nb := &account.Built{Core: old.Core, Composer: old.Composer, Senders: map[mailcore.AccountID]*smtp.Sender{}}
 		for id, snd := range old.Senders {
@@ -240,7 +252,7 @@ func (s *session) reload(ctx context.Context) (msg string, coreChanged bool, err
 			}
 			a := cfg.Account(id)
 			if a == nil || a.SMTP == nil {
-				done = append(done, i18n.T("gemail.reload.nosend", "account", id))
+				done = append(done, i18n.T("gemail.reload.nosend", "account", name(id)))
 				continue
 			}
 			snd, err := account.NewSender(a, old.Core, s.dir, s.logger)
@@ -255,7 +267,7 @@ func (s *session) reload(ctx context.Context) (msg string, coreChanged bool, err
 				return "", false, err
 			}
 			nb.Senders[aid] = snd
-			done = append(done, i18n.T("gemail.reload.smtpitem", "account", id, "server", a.SMTP.Server))
+			done = append(done, i18n.T("gemail.reload.smtpitem", "account", name(id), "server", a.SMTP.Server))
 		}
 		s.built = nb
 		if len(done) > 0 {
@@ -283,7 +295,7 @@ func (s *session) reload(ctx context.Context) (msg string, coreChanged bool, err
 		}
 		msg += i18n.Tn("gemail.reload.warnings", n)
 	}
-	s.logger.Printf("reload: %s", msg)
+	s.logger.Printf("reload: %s (core %v, smtp %v)", msg, ch.CoreAccounts, ch.SMTP) // ログには id も残す
 	return msg, coreChanged, nil
 }
 

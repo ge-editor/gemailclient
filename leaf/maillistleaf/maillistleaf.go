@@ -414,7 +414,7 @@ func (l *Leaf) Reload() {
 			} else {
 				// 用途によって並べ方と絞り方が変わるので、先に調べる（失敗したら List の誤りを出す）
 				if mb, e := env.Core.Mailbox(ctx, box); e == nil {
-					title = string(mb.Account) + ": " + ui.MailboxPath(mb)
+					title = mailenv.AccountName(ctx, env.Core, mb.Account) + ": " + ui.MailboxPath(mb)
 					use = mb.Use
 				}
 				page, err = env.Core.List(ctx, box, forUse(q, use))

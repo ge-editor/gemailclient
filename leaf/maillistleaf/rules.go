@@ -83,7 +83,8 @@ func (l *Leaf) ApplyRules() {
 							return func() { l.handleErr(op, err) }
 						}
 						res := autosort.Apply(ctx, rec.Core(env.Core), plan)
-						return func() { ui.Echo(ResultText(string(mb.Account), plan, res, i18n.T("autosort.existing"))) }
+						name := mailenv.AccountName(ctx, env.Core, mb.Account)
+						return func() { ui.Echo(ResultText(name, plan, res, i18n.T("autosort.existing"))) }
 					})
 				}})
 		}

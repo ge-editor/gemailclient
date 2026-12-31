@@ -5,7 +5,24 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/ge-editor/gemailclient/mailcore"
 )
+
+type accountsCore struct{ mailcore.Core }
+
+func (accountsCore) Accounts(context.Context) ([]mailcore.Account, error) {
+	return []mailcore.Account{{ID: "home", DisplayName: "自宅"}, {ID: "work"}}, nil
+}
+
+// 名前が空なら、また知らないアカウントなら ID を出す。
+func TestAccountName(t *testing.T) {
+	for id, want := range map[mailcore.AccountID]string{"home": "自宅", "work": "work", "gone": "gone"} {
+		if got := AccountName(t.Context(), accountsCore{}, id); got != want {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
+	}
+}
 
 func TestReload(t *testing.T) {
 	old := &Env{ContactsPath: "old"}

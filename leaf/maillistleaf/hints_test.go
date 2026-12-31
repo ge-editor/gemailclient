@@ -33,7 +33,7 @@ func TestKeyHints(t *testing.T) {
 	if !strings.HasPrefix(row, " Enter 表示  Space 印  m 移動  d 削除  f 絞り込み") || !strings.HasSuffix(row, "? 全キー") {
 		t.Errorf("hint row %q", row)
 	}
-	if e.Row(0) != " home: INBOX" || !strings.HasPrefix(e.Row(9), " 絞り込み:") || !strings.HasPrefix(e.Row(10), " [一覧]") || l.listHeight() != 8 {
+	if e.Row(0) != " 自宅: INBOX" || !strings.HasPrefix(e.Row(9), " 絞り込み:") || !strings.HasPrefix(e.Row(10), " [一覧]") || l.listHeight() != 8 {
 		t.Errorf("header %q filter %q mode %q listHeight %d", e.Row(0), e.Row(9), e.Row(10), l.listHeight())
 	}
 	// 印があると m d u ! に通数

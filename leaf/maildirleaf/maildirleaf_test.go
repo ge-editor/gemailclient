@@ -279,3 +279,20 @@ func TestSpecialNames(t *testing.T) {
 		}
 	}
 }
+
+// 作る所の案内と接続の知らせには、アカウントの id でなく名前を出す。
+func TestAccountNameShown(t *testing.T) {
+	e, _ := setup(t)
+	l := newLeaf(t, e)
+	l.Resume()
+	e.Until(l, "mailboxes", func() bool { return strings.Contains(e.Text(), "2026年") })
+	l.cur.Sel = 0 // アカウントの行
+	l.CreateMailbox()
+	if n := len(e.Prompt.Asked); n == 0 || !strings.Contains(e.Prompt.Asked[n-1], "自宅 の最上位") {
+		t.Errorf("asked %q", e.Prompt.Asked)
+	}
+	l.ConnectSelected()
+	if got := e.LastEcho(); got != "自宅 に接続しています…" {
+		t.Errorf("echo %q", got)
+	}
+}

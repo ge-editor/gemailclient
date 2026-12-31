@@ -53,14 +53,7 @@ func (l *Leaf) Transfer(copy bool) {
 			var mb mailcore.Mailbox
 			if mb, err = env.Core.Mailbox(ctx, from); err == nil {
 				boxes, err = env.Core.Mailboxes(ctx, mb.Account, mailcore.MailboxListOptions{WithStatus: true})
-				name = string(mb.Account)
-				if accts, aerr := env.Core.Accounts(ctx); aerr == nil {
-					for _, a := range accts {
-						if a.ID == mb.Account && a.DisplayName != "" {
-							name = a.DisplayName
-						}
-					}
-				}
+				name = mailenv.AccountName(ctx, env.Core, mb.Account)
 			}
 		}
 		return func() {

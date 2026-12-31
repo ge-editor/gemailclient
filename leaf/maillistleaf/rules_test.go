@@ -46,7 +46,7 @@ seen = true
 	e.Prompt.Yes = true
 	l.ApplyRules()
 	e.Until(l, "applied", func() bool { return strings.Contains(e.LastEcho(), "振り分けました") })
-	if got := e.LastEcho(); !strings.Contains(got, "今あるメール 1 通") || !strings.Contains(got, "仕事/見積 1") {
+	if got := e.LastEcho(); !strings.HasPrefix(got, "自宅: ") || !strings.Contains(got, "今あるメール 1 通") || !strings.Contains(got, "仕事/見積 1") {
 		t.Errorf("echo %q", got)
 	}
 	e.Until(l, "gone", func() bool { return !strings.Contains(e.Text(), "見積書") })
