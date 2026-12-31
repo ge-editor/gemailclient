@@ -48,7 +48,7 @@ type Fetcher struct {
 	OnDeliver func(mailboxes []string)
 	// Rules は振り分けの規則を返す（取得のたびに呼ぶ。nil か規則なしなら INBOX に置く）。
 	Rules func() *rules.Rules
-	// RulesAccount は規則の account と比べる名前（空ならアカウントの Name）。
+	// RulesAccount は規則の account と比べる名前（空ならアカウントの ID）。
 	RulesAccount string
 	// Judge は規則が行き先を決めなかったメールの原文を調べ、行き先のメールボックス（"" なら INBOX のまま）、
 	// 付けるキーワード、ログに出す文を返す（迷惑メールのフィルタ。nil なら使わない）。
@@ -91,7 +91,7 @@ func (f *Fetcher) Account() Account { return f.acct }
 
 // tmpName は UIDL ごとに決まる tmp/ のファイル名。
 func (f *Fetcher) tmpName(uidl string) string {
-	sum := sha256.Sum256([]byte(f.acct.Name + "\x00" + uidl))
+	sum := sha256.Sum256([]byte(f.acct.ID + "\x00" + uidl))
 	return "gemail-pop3." + hex.EncodeToString(sum[:12])
 }
 
@@ -107,9 +107,30 @@ func (f *Fetcher) lockState(path string) (func(), error) {
 	}
 	if err := syscall.Flock(int(lf.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		lf.Close()
-		return nil, fmt.Errorf("pop3 %s: another fetch is running: %w", f.acct.Name, err)
+		return nil, fmt.Errorf("pop3 %s: another fetch is running: %w", f.acct.Label(), err)
 	}
 	return func() { lf.Close() }, nil
+}
+
+// checkRenamed は、ID の対応表がまだ無いのに、Name の対応表が同じサーバーの同じ利用者のものとしてあれば
+// エラーにする。Name をファイル名にしていた頃の設定に、違う id を書き足したとき、全部を取り直して二重に
+// しないため。
+func (f *Fetcher) checkRenamed(path string) error {
+	if f.acct.Name == f.acct.ID || !accountIDRe.MatchString(f.acct.Name) {
+		return nil
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		return nil // 読めないときは loadState がエラーにする
+	}
+	old := statePath(f.store.Root, f.acct.Name)
+	if _, err := os.Stat(old); err != nil {
+		return nil
+	}
+	if _, err := loadState(old, f.acct.Server, f.acct.Username); err != nil {
+		return nil // 別のアカウントのもの
+	}
+	return fmt.Errorf("pop3 %s: the fetch record is %s; set id = %q or rename it to %s (otherwise all mail on the server would be fetched again)",
+		f.acct.Label(), old, f.acct.Name, filepath.Base(path))
 }
 
 // Fetch は 1 回取得する。
@@ -120,12 +141,15 @@ func (f *Fetcher) Fetch(ctx context.Context) (res Result, err error) {
 	if err != nil {
 		return res, err
 	}
-	path := statePath(f.store.Root, f.acct.Name)
+	path := statePath(f.store.Root, f.acct.ID)
 	unlock, err := f.lockState(path)
 	if err != nil {
 		return res, err
 	}
 	defer unlock()
+	if err := f.checkRenamed(path); err != nil {
+		return res, err
+	}
 	st, err := loadState(path, f.acct.Server, f.acct.Username)
 	if err != nil {
 		return res, err
@@ -229,7 +253,7 @@ func (f *Fetcher) Fetch(ctx context.Context) (res Result, err error) {
 			f.hookBeforeDele(e.UID)
 		}
 		if err := c.Dele(e.Num); err != nil {
-			f.logger.Printf("%s: DELE %d: %v", f.acct.Name, e.Num, err)
+			f.logger.Printf("%s: DELE %d: %v", f.acct.Label(), e.Num, err)
 			continue
 		}
 		dele = append(dele, e.UID)
@@ -237,7 +261,7 @@ func (f *Fetcher) Fetch(ctx context.Context) (res Result, err error) {
 	if err := c.Quit(); err != nil {
 		if len(dele) > 0 {
 			// QUIT が失敗すると DELE は確定しない。次の取得で消し直す
-			return res, fmt.Errorf("pop3 %s: QUIT: %w", f.acct.Name, err)
+			return res, fmt.Errorf("pop3 %s: QUIT: %w", f.acct.Label(), err)
 		}
 		return res, nil
 	}
@@ -271,7 +295,7 @@ func (f *Fetcher) deliverOne(c *Client, inbox maildir.Mailbox, st *state, e UIDE
 	if rerr != nil || werr != nil {
 		os.Remove(filepath.Join(inbox.Dir, "tmp", tmpName))
 		if rerr != nil {
-			return fmt.Errorf("pop3 %s: RETR %d: %w", f.acct.Name, e.Num, rerr)
+			return fmt.Errorf("pop3 %s: RETR %d: %w", f.acct.Label(), e.Num, rerr)
 		}
 		return werr
 	}
@@ -306,7 +330,7 @@ func (f *Fetcher) deliverOne(c *Client, inbox maildir.Mailbox, st *state, e UIDE
 	}
 	f.touched[dst.Name] = true
 	if len(r.matched) > 0 {
-		f.logger.Printf("%s: rules %v: %s", f.acct.Name, r.matched, dst.Name)
+		f.logger.Printf("%s: rules %v: %s", f.acct.Label(), r.matched, dst.Name)
 	}
 	st.Messages[e.UID].State = entryDelivered
 	return st.save()
@@ -339,7 +363,7 @@ func (f *Fetcher) route(path string) routed {
 		if box != "" {
 			note += ": " + box
 		}
-		f.logger.Printf("%s: %s", f.acct.Name, note)
+		f.logger.Printf("%s: %s", f.acct.Label(), note)
 	}
 	return r
 }
@@ -357,12 +381,12 @@ func (f *Fetcher) applyRules(path string) (_ routed, decided bool) {
 	defer fh.Close()
 	h, err := textproto.ReadHeader(bufio.NewReader(fh))
 	if err != nil {
-		f.logger.Printf("%s: rules: header not readable: %v", f.acct.Name, err)
+		f.logger.Printf("%s: rules: header not readable: %v", f.acct.Label(), err)
 		return routed{}, false
 	}
 	acct := f.RulesAccount
 	if acct == "" {
-		acct = f.acct.Name
+		acct = f.acct.ID
 	}
 	m := rules.FromHeader(acct, gomail.Header{Header: message.Header{Header: h}})
 	var bodyErr error
@@ -373,7 +397,7 @@ func (f *Fetcher) applyRules(path string) (_ routed, decided bool) {
 	}
 	a := f.rules.Apply(m)
 	if bodyErr != nil { // 本文が分からないまま動かさない
-		f.logger.Printf("%s: rules: body not readable: %v", f.acct.Name, bodyErr)
+		f.logger.Printf("%s: rules: body not readable: %v", f.acct.Label(), bodyErr)
 		return routed{}, false
 	}
 	r := routed{keywords: a.Keywords, matched: a.Matched}
@@ -413,17 +437,17 @@ func (f *Fetcher) target(inbox maildir.Mailbox, name string) (maildir.Mailbox, e
 		return m, nil
 	}
 	if !errors.Is(err, maildir.ErrNotFound) {
-		f.logger.Printf("%s: rules: %q: %v; delivering to INBOX", f.acct.Name, name, err)
+		f.logger.Printf("%s: rules: %q: %v; delivering to INBOX", f.acct.Label(), name, err)
 		return inbox, nil
 	}
 	if m, err = f.store.Create(name); err != nil {
-		f.logger.Printf("%s: rules: cannot create %q: %v; delivering to INBOX", f.acct.Name, name, err)
+		f.logger.Printf("%s: rules: cannot create %q: %v; delivering to INBOX", f.acct.Label(), name, err)
 		return inbox, nil
 	}
 	if err := maildir.SetSubscribed(f.store.Root, name, true); err != nil {
-		f.logger.Printf("%s: rules: subscribe %q: %v", f.acct.Name, name, err)
+		f.logger.Printf("%s: rules: subscribe %q: %v", f.acct.Label(), name, err)
 	}
-	f.logger.Printf("%s: rules: created %q", f.acct.Name, name)
+	f.logger.Printf("%s: rules: created %q", f.acct.Label(), name)
 	return m, nil
 }
 
@@ -480,7 +504,7 @@ func (f *Fetcher) recover(inbox maildir.Mailbox, st *state) (int, error) {
 		}
 	}
 	if n > 0 {
-		f.logger.Printf("%s: recovered %d interrupted deliveries", f.acct.Name, n)
+		f.logger.Printf("%s: recovered %d interrupted deliveries", f.acct.Label(), n)
 	}
 	return n, nil
 }
@@ -491,7 +515,7 @@ func (f *Fetcher) recover(inbox maildir.Mailbox, st *state) (int, error) {
 func (f *Fetcher) fetchWithoutUIDL(ctx context.Context, c *Client, inbox maildir.Mailbox, res Result) (Result, error) {
 	if f.acct.Delete != DeleteImmediately {
 		c.Quit()
-		return res, fmt.Errorf("pop3 %s: server does not support UIDL; set delete = \"immediately\" to fetch from it", f.acct.Name)
+		return res, fmt.Errorf("pop3 %s: server does not support UIDL; set delete = \"immediately\" to fetch from it", f.acct.Label())
 	}
 	nums, err := c.List()
 	if err != nil {

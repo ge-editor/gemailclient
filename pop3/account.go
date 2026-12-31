@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // DeletePolicy はサーバーのメールをいつ消すか。
@@ -22,7 +23,10 @@ const (
 
 // Account は POP3 アカウント 1 つ分の設定（imapprovider の設定ファイルの [[pop3]] に書く）。
 type Account struct {
-	Name     string   `toml:"name"`     // 対応表のファイル名にも使う（英数字と - _ .）
+	// ID は対応表のファイル名に使い、規則の account とも比べる（英数字と - _ .）。空なら Name（id が無かった頃の
+	// 設定の対応表をそのまま使う）。変えると対応表が別になり、サーバーにあるメールを全部取り直す。
+	ID       string   `toml:"id"`
+	Name     string   `toml:"name"`     // 表示とログ用（空なら ID）
 	Server   string   `toml:"server"`   // host:port
 	Security Security `toml:"security"` // tls（既定）/ starttls / none（loopback のみ）
 	Username string   `toml:"username"`
@@ -37,16 +41,33 @@ type Account struct {
 	DeleteAfterDays int          `toml:"delete_after_days"`
 }
 
-var accountNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+var accountIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// Label は表示とログに出す名前（id、名前が違えば「id (名前)」）。
+func (a *Account) Label() string {
+	if a.Name == "" || a.Name == a.ID {
+		return a.ID
+	}
+	return a.ID + " (" + a.Name + ")"
+}
 
 // Validate は既定値を埋めて設定を検証する。
 func (a *Account) Validate() error {
-	if !accountNameRe.MatchString(a.Name) {
-		return fmt.Errorf("pop3: account name %q must be letters, digits, '.', '_' or '-'", a.Name)
+	if a.ID == "" {
+		a.ID = a.Name
+	}
+	if a.Name == "" {
+		a.Name = a.ID
+	}
+	if !accountIDRe.MatchString(a.ID) {
+		return fmt.Errorf("pop3: account id %q must be letters, digits, '.', '_' or '-' (id defaults to name)", a.ID)
+	}
+	if strings.ContainsFunc(a.Name, unicode.IsControl) {
+		return fmt.Errorf("pop3 %s: name must be one line", a.ID)
 	}
 	host, _, err := net.SplitHostPort(a.Server)
 	if err != nil {
-		return fmt.Errorf("pop3 %s: server: %w", a.Name, err)
+		return fmt.Errorf("pop3 %s: server: %w", a.Label(), err)
 	}
 	if a.Security == "" {
 		a.Security = SecurityTLS
@@ -55,13 +76,13 @@ func (a *Account) Validate() error {
 	case SecurityTLS, SecurityStartTLS:
 	case SecurityNone:
 		if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
-			return fmt.Errorf("pop3 %s: security = none is allowed only for a loopback server", a.Name)
+			return fmt.Errorf("pop3 %s: security = none is allowed only for a loopback server", a.Label())
 		}
 	default:
-		return fmt.Errorf("pop3 %s: unknown security %q", a.Name, a.Security)
+		return fmt.Errorf("pop3 %s: unknown security %q", a.Label(), a.Security)
 	}
 	if a.Username == "" {
-		return fmt.Errorf("pop3 %s: username is required", a.Name)
+		return fmt.Errorf("pop3 %s: username is required", a.Label())
 	}
 	n := 0
 	for _, s := range []string{a.Password, a.PasswordEnv, a.PasswordFile} {
@@ -70,7 +91,7 @@ func (a *Account) Validate() error {
 		}
 	}
 	if n != 1 {
-		return fmt.Errorf("pop3 %s: set exactly one of password, password_env, password_file", a.Name)
+		return fmt.Errorf("pop3 %s: set exactly one of password, password_env, password_file", a.Label())
 	}
 	if a.Delete == "" {
 		a.Delete = DeleteNever
@@ -79,10 +100,10 @@ func (a *Account) Validate() error {
 	case DeleteNever, DeleteImmediately:
 	case DeleteAfterDays:
 		if a.DeleteAfterDays <= 0 {
-			return fmt.Errorf("pop3 %s: delete_after_days must be positive", a.Name)
+			return fmt.Errorf("pop3 %s: delete_after_days must be positive", a.Label())
 		}
 	default:
-		return fmt.Errorf("pop3 %s: unknown delete policy %q", a.Name, a.Delete)
+		return fmt.Errorf("pop3 %s: unknown delete policy %q", a.Label(), a.Delete)
 	}
 	return nil
 }
@@ -93,18 +114,18 @@ func (a *Account) password() (string, error) {
 	case a.PasswordEnv != "":
 		p, ok := os.LookupEnv(a.PasswordEnv)
 		if !ok || p == "" {
-			return "", fmt.Errorf("pop3 %s: environment variable %s is not set", a.Name, a.PasswordEnv)
+			return "", fmt.Errorf("pop3 %s: environment variable %s is not set", a.Label(), a.PasswordEnv)
 		}
 		return p, nil
 	case a.PasswordFile != "":
 		b, err := os.ReadFile(a.PasswordFile)
 		if err != nil {
-			return "", fmt.Errorf("pop3 %s: password_file: %w", a.Name, err)
+			return "", fmt.Errorf("pop3 %s: password_file: %w", a.Label(), err)
 		}
 		p, _, _ := strings.Cut(string(b), "\n")
 		p = strings.TrimRight(p, "\r")
 		if p == "" {
-			return "", fmt.Errorf("pop3 %s: password_file is empty", a.Name)
+			return "", fmt.Errorf("pop3 %s: password_file is empty", a.Label())
 		}
 		return p, nil
 	}
@@ -126,7 +147,7 @@ func (a *Account) tlsConfig() (*tls.Config, error) {
 			pool = x509.NewCertPool()
 		}
 		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("pop3 %s: no certificate in ca_file", a.Name)
+			return nil, fmt.Errorf("pop3 %s: no certificate in ca_file", a.Label())
 		}
 		conf.RootCAs = pool
 	}

@@ -264,11 +264,11 @@ func (e *draftText) insert(name, value string) {
 
 // ---- 署名 ----
 
-// signatureBlock は名前の署名を、入れる形（"-- " の行から。最後の改行は無し）にする。区切りの "-- " は
+// signatureBlock は id の署名を、入れる形（"-- " の行から。最後の改行は無し）にする。区切りの "-- " は
 // RFC 3676 4.3 の慣習で、受け手のメーラーと Mail モード・添付の書き忘れの注意が署名を見分けるのに使う。
-func signatureBlock(env *mailenv.Env, name string) (string, error) {
+func signatureBlock(env *mailenv.Env, id string) (string, error) {
 	for _, s := range env.Signatures {
-		if s.Name != name {
+		if s.ID != id {
 			continue
 		}
 		t, err := s.Text()
@@ -281,7 +281,7 @@ func signatureBlock(env *mailenv.Env, name string) (string, error) {
 		}
 		return "-- \n" + strings.TrimRight(t, " \t\n"), nil
 	}
-	return "", fmt.Errorf("%s", i18n.T("compose.signature.missing", "name", name))
+	return "", fmt.Errorf("%s", i18n.T("compose.signature.missing", "name", id))
 }
 
 // findSignature は body の中の block（行の単位で同じもの）の最後の位置（無ければ -1）。
@@ -524,7 +524,7 @@ func (l *Leaf) InsertSignature() {
 	var blocks []string
 	items := []ui.PickItem{}
 	for _, s := range env.Signatures {
-		b, err := signatureBlock(env, s.Name)
+		b, err := signatureBlock(env, s.ID)
 		if err != nil {
 			items = append(items, ui.PickItem{Label: s.Name, Disabled: err.Error()})
 			continue

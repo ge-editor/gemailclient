@@ -177,6 +177,44 @@ func TestFetchNoDuplicates(t *testing.T) {
 }
 
 // DELE は、そのメールが Maildir に保存され対応表が delivered になった後にだけ送る。
+// 前の設定（name だけ）の対応表は、同じ値の id を足して name を変えても、そのまま使う。
+func TestIDKeepsState(t *testing.T) {
+	srv := &mockpop3.Server{}
+	srv.Add(&mockpop3.Message{UID: "u1", Body: "Subject: one\r\n\r\nx\r\n"})
+	e := newEnv(t, srv, nil) // Name: "test" だけ
+	ctx := context.Background()
+	if r, err := e.f.Fetch(ctx); err != nil || r.Delivered != 1 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if _, err := os.Stat(filepath.Join(e.store.Root, StateDirName, "test.json")); err != nil {
+		t.Fatal(err)
+	}
+	e.acct.ID, e.acct.Name = "test", "自宅のメール"
+	f := e.newFetcher(t)
+	if a := f.Account(); a.Label() != "test (自宅のメール)" {
+		t.Errorf("label %q", a.Label())
+	}
+	if r, err := f.Fetch(ctx); err != nil || r.Delivered != 0 {
+		t.Fatalf("after changing the name: %+v %v", r, err)
+	}
+	// 違う id を足したら、取り直さずに知らせる
+	e.acct.ID, e.acct.Name = "other", "test"
+	if r, err := e.newFetcher(t).Fetch(ctx); err == nil || !strings.Contains(err.Error(), `set id = "test"`) || r.Delivered != 0 {
+		t.Fatalf("a different id: %+v %v", r, err)
+	}
+	if n := len(e.inbox(t)); n != 1 {
+		t.Errorf("INBOX has %d", n)
+	}
+	// 対応表を新しい id の名前に変えれば続けられる
+	dir := filepath.Join(e.store.Root, StateDirName)
+	if err := os.Rename(filepath.Join(dir, "test.json"), filepath.Join(dir, "other.json")); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := e.newFetcher(t).Fetch(ctx); err != nil || r.Delivered != 0 {
+		t.Fatalf("after renaming the record: %+v %v", r, err)
+	}
+}
+
 func TestDeleteOrder(t *testing.T) {
 	srv := &mockpop3.Server{}
 	srv.Add(&mockpop3.Message{UID: "u1", Body: mail("one")}, &mockpop3.Message{UID: "u2", Body: mail("two")})

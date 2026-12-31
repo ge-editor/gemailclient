@@ -63,12 +63,13 @@ type ComposeDefaults struct {
 	Cc, Bcc     []Address
 	Importance  Importance
 	ReadReceipt bool   // 開封通知を差出人のアドレスに求める
-	Signature   string // 署名の名前（空なら入れない）
+	Signature   string // 署名の ID（空なら入れない）
 }
 
 // Signature は選んで入れられる署名。
 type Signature struct {
-	Name string
+	ID   string // ComposeDefaults.Signature が指す
+	Name string // 表示用
 	// Text は署名の本文（使うたびに読む。ファイルを直せばすぐ効く）。
 	Text func() (string, error)
 }

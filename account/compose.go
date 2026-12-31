@@ -24,37 +24,51 @@ type Compose struct {
 	Priority *string `toml:"priority"`
 	// ReadReceipt が true なら、開封通知（MDN）を差出人のアドレスに求める。
 	ReadReceipt *bool `toml:"read_receipt"`
-	// Signature は初めから入れる署名の名前（[[signature]] の name。空なら入れない）。
+	// Signature は初めから入れる署名（[[signature]] の id。空なら入れない）。
 	Signature *string `toml:"signature"`
 }
 
 // Signature は署名 1 つ。Text と File のどちらか 1 つ。
 type Signature struct {
-	Name string `toml:"name"`
+	ID   string `toml:"id"`   // [compose] の signature が指す（空なら Name。id が無かった頃の設定）
+	Name string `toml:"name"` // 表示用（空なら ID）
 	Text string `toml:"text"`
 	File string `toml:"file"` // UTF-8 のテキスト。使うたびに読む
 }
 
 // Template は定型文 1 つ。Text と File のどちらか 1 つ。
 type Template struct {
-	Name    string `toml:"name"`
+	Name    string `toml:"name"`    // 選ぶときに見せる名前
 	Subject string `toml:"subject"` // 一緒に入れる件名（空なら件名に触れない）
 	Text    string `toml:"text"`
 	File    string `toml:"file"` // UTF-8 のテキスト。使うたびに読む
 }
 
 func (c *Config) normalizeCompose() error {
-	names := map[string]bool{}
+	ids := map[string]bool{}
 	for i := range c.Signatures {
 		s := &c.Signatures[i]
-		if err := normalizeText("signature", i, names, &s.Name, s.Text, &s.File); err != nil {
+		s.ID = strings.TrimSpace(s.ID)
+		if strings.TrimSpace(s.Name) == "" {
+			s.Name = s.ID
+		}
+		if err := normalizeText("signature", i, &s.Name, s.Text, &s.File); err != nil {
 			return err
 		}
+		if s.ID == "" {
+			s.ID = s.Name
+		}
+		if strings.ContainsFunc(s.ID, unicode.IsControl) {
+			return fmt.Errorf("signature %d: id must be one line", i+1)
+		}
+		if ids[s.ID] {
+			return fmt.Errorf("signature %q: duplicate id (id defaults to name)", s.ID)
+		}
+		ids[s.ID] = true
 	}
-	templates := map[string]bool{}
 	for i := range c.Templates {
 		t := &c.Templates[i]
-		if err := normalizeText("template", i, templates, &t.Name, t.Text, &t.File); err != nil {
+		if err := normalizeText("template", i, &t.Name, t.Text, &t.File); err != nil {
 			return err
 		}
 		t.Subject = strings.TrimSpace(t.Subject)
@@ -62,11 +76,11 @@ func (c *Config) normalizeCompose() error {
 			return fmt.Errorf("template %q: subject must be one line", t.Name)
 		}
 	}
-	if err := c.Compose.check(names); err != nil {
+	if err := c.Compose.check(ids); err != nil {
 		return fmt.Errorf("compose: %w", err)
 	}
 	for i := range c.Accounts {
-		if err := c.Accounts[i].Compose.check(names); err != nil {
+		if err := c.Accounts[i].Compose.check(ids); err != nil {
 			return fmt.Errorf("account %s: compose: %w", c.Accounts[i].ID, err)
 		}
 	}
@@ -74,15 +88,11 @@ func (c *Config) normalizeCompose() error {
 }
 
 // normalizeText は署名・定型文（kind）の i 番目の name・text・file を確かめて整える。
-func normalizeText(kind string, i int, names map[string]bool, name *string, text string, file *string) error {
+func normalizeText(kind string, i int, name *string, text string, file *string) error {
 	*name = strings.TrimSpace(*name)
 	if *name == "" || strings.ContainsAny(*name, "\r\n\t") {
 		return fmt.Errorf("%s %d: name is required (one line)", kind, i+1)
 	}
-	if names[*name] {
-		return fmt.Errorf("%s %q: duplicate name", kind, *name)
-	}
-	names[*name] = true
 	*file = expandHome(strings.TrimSpace(*file))
 	if (strings.TrimSpace(text) != "") == (*file != "") {
 		return fmt.Errorf("%s %q: needs exactly one of text and file", kind, *name)
@@ -106,7 +116,7 @@ func (p Compose) check(signatures map[string]bool) error {
 		}
 	}
 	if p.Signature != nil && *p.Signature != "" && !signatures[*p.Signature] {
-		return fmt.Errorf("signature: there is no [[signature]] named %q", *p.Signature)
+		return fmt.Errorf("signature: there is no [[signature]] with id %q", *p.Signature)
 	}
 	return nil
 }
@@ -185,7 +195,7 @@ func (c *Config) ComposeDefaults() map[mailcore.AccountID]mailcore.ComposeDefaul
 func (c *Config) SignatureList() []mailcore.Signature {
 	var out []mailcore.Signature
 	for _, s := range c.Signatures {
-		out = append(out, mailcore.Signature{Name: s.Name, Text: textReader("signature", s.Name, s.Text, s.File)})
+		out = append(out, mailcore.Signature{ID: s.ID, Name: s.Name, Text: textReader("signature", s.Name, s.Text, s.File)})
 	}
 	return out
 }

@@ -60,7 +60,7 @@ multipart の組み立てと base64 / quoted-printable は go-message に任せ�
 ### 重複も消失も起こさない順序
 
 UIDL と Maildir のキー（ファイル名の Base）の対応表を、アカウントごとに
-`<Maildir>/gemail-pop3/<name>.json` に置く（"." で始めないので Maildir++ のフォルダには
+`<Maildir>/gemail-pop3/<id>.json` に置く（"." で始めないので Maildir++ のフォルダには
 見えない）。書き込みは一時ファイル → fsync → rename → ディレクトリの fsync で原子的。
 同じアカウントの取得は flock で 1 つずつ。
 

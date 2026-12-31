@@ -60,7 +60,7 @@ certificate verification.
 
 ### Ordering that causes neither duplicates nor loss
 
-A map from UIDL to the Maildir key (the Base of the file name) is kept per account in `<Maildir>/gemail-pop3/<name>.json`
+A map from UIDL to the Maildir key (the Base of the file name) is kept per account in `<Maildir>/gemail-pop3/<id>.json`
 (it does not start with ".", so it is not seen as a Maildir++ folder). It is written atomically: temporary file → fsync →
 rename → fsync of the directory. Fetches of the same account run one at a time under flock.
 

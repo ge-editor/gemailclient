@@ -52,7 +52,7 @@ password_file = "~/.config/gemail/home.pass"   # IMAP と同じく、どれか 1
 
 # [account.compose]               # このアカウントだけ、下の [compose] と違うものにするとき（書いたキーだけが勝つ）
 # bcc = []                        # 空にすると、このアカウントでは入れない
-# signature = "英語"
+# signature = "en"
 
 # 方式 A：同じ機械の IMAP Provider（POP3 で取得した Maildir を読む）。使うときは「# 」を外す。
 # [[account]]
@@ -64,7 +64,7 @@ password_file = "~/.config/gemail/home.pass"   # IMAP と同じく、どれか 1
 # [account.imap]
 # server = "127.0.0.1:1143"       # Provider の listen と同じ。provider は loopback に限る
 # security = "none"               # provider の既定
-# username = "me"                 # imapprovider.toml の [[users]] の name
+# username = "me"                 # imapprovider.toml の [[users]] の id
 # password_file = "~/.config/gemail/provider.pass"   # imapprovider hash-password に渡したもの
 #
 # [account.smtp]
@@ -82,20 +82,22 @@ password_file = "~/.config/gemail/home.pass"   # IMAP と同じく、どれか 1
 # bcc = ["me@example.jp"]             # いつも Bcc に入れるアドレス
 # priority = "none"                   # 重要度：high / normal / low / none（既定。ヘッダを付けない）
 # read_receipt = false                # true：開封通知を差出人のアドレスに求める
-# signature = "仕事"                  # 初めから入れる署名（下の [[signature]] の name。無ければ入れない）
+# signature = "work"                  # 初めから入れる署名（下の [[signature]] の id。無ければ入れない）
 
 # ---------------------------------------------------------------------------
 # 署名（任意。[[signature]] をいくつでも。作成の窓の C-c C-w で選んで入れる）
 # ---------------------------------------------------------------------------
 # 区切りの「-- 」の行は自動で付く。text（この中に書く）か file（UTF-8 のファイル）のどちらか 1 つ。
 # [[signature]]
-# name = "仕事"
+# id = "work"                         # signature = "…" が指す名前（既定は name）
+# name = "仕事"                       # 選ぶときに出る名前（既定は id）
 # text = """
 # 山田 太郎
 # 株式会社 見本 営業部
 # """
 #
 # [[signature]]
+# id = "en"
 # name = "英語"
 # file = "~/.config/gemail/signature-en.txt"
 
@@ -104,7 +106,7 @@ password_file = "~/.config/gemail/home.pass"   # IMAP と同じく、どれか 1
 # ---------------------------------------------------------------------------
 # text（この中に書く）か file（UTF-8 のファイル）のどちらか 1 つ。subject を書けば件名も入る。
 # [[template]]
-# name = "発送のお知らせ"
+# name = "発送のお知らせ"             # 選ぶときに出る名前
 # subject = "発送のお知らせ"
 # text = """
 # 様

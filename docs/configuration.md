@@ -92,7 +92,7 @@ account only (`cc = []`, `bcc = []`, `priority = "none"`, `read_receipt = false`
 | `bcc` | array of strings | — | Addresses always put in Bcc |
 | `priority` | `high` / `normal` / `low` / `none` | `none` | Importance. Unless `none`, the `Importance`, `Priority` and `X-Priority` headers are written |
 | `read_receipt` | `true` / `false` | `false` | Request a read receipt (MDN) to the sender's address (`Disposition-Notification-To` header). Whether one is returned is up to the recipient and their mail program |
-| `signature` | the `name` of a signature | — | Signature inserted from the start |
+| `signature` | the `id` of a signature | — | Signature inserted from the start |
 
 They are put into the compose window for new messages, replies, replies to all and forwards, and you can change or delete them for each message. Details are in "Automatic values and signatures" of [leaf.md](leaf.md).
 
@@ -102,16 +102,18 @@ Chosen with `C-c C-w` in the compose window; it goes in at the cursor.
 
 | Key | Value | Default | Meaning |
 |---|---|---|---|
-| `name` | string | required | Name shown when choosing. Must be unique |
+| `id` | string (one line) | `name` | What `signature` in `[compose]` etc. refers to. Must be unique |
+| `name` | string (one line) | `id` | Name shown when choosing (one of `id` and `name` is required) |
 | `text` | string (`"""` for several lines) | — | The signature. Exactly one of this and `file` |
 | `file` | absolute path or `~/…` | — | Signature file (UTF-8, up to 64 KiB). Read each time it is used |
 
 ```toml
 [compose]
 bcc = ["me@example.jp"]
-signature = "Work"
+signature = "work"
 
 [[signature]]
+id = "work"
 name = "Work"
 text = """
 Taro Yamada
@@ -125,7 +127,7 @@ Chosen with `C-c C-t` in the compose window; it goes into the body at the cursor
 
 | Key | Value | Default | Meaning |
 |---|---|---|---|
-| `name` | string | required | Name shown when choosing. Must be unique |
+| `name` | string (one line) | required | Name shown when choosing |
 | `subject` | string (one line) | — | Subject inserted with it. If there is a subject already, it becomes `template subject; original subject` |
 | `text` | string (`"""` for several lines) | — | The text of the template. Exactly one of this and `file` |
 | `file` | absolute path or `~/…` | — | Template file (UTF-8, up to 64 KiB). Read each time it is used |
@@ -171,7 +173,8 @@ After changing the file, `ESC x mail-reload-config` reloads it (only changed acc
 
 | Key | Value | Meaning |
 |---|---|---|
-| `name` | string | Login name (`username` in `[account.imap]` of accounts.toml) |
+| `id` | string | IMAP login name (`username` in `[account.imap]` of accounts.toml). `user` of `[[pop3]]` refers to it, and it names the cache directory. Must be unique. If missing, `name` is used |
+| `name` | string (one line) | For display and logs (default `id`) |
 | `password_hash` | bcrypt hash | Made with `imapprovider hash-password` (hashes the first line of standard input) |
 | `maildir` | absolute path or `~/…` | The user's Maildir (Maildir++, same layout as Dovecot) |
 
@@ -179,8 +182,9 @@ After changing the file, `ESC x mail-reload-config` reloads it (only changed acc
 
 | Key | Value | Default | Meaning |
 |---|---|---|---|
-| `user` | string | required | `name` of the `[[users]]` entry to deliver to |
-| `name` | string (letters, digits, `- _ .`) | required | File name of the UIDL map (`<Maildir>/gemail-pop3/<name>.json`) |
+| `user` | string | required | `id` of the `[[users]]` entry to deliver to |
+| `id` | string (letters, digits, `- _ .`) | `name` | File name of the UIDL map (`<Maildir>/gemail-pop3/<id>.json`). Must be unique. Changing it starts a new map, so all mail on the server is fetched again |
+| `name` | string (one line) | `id` | For display and logs (one of `id` and `name` is required) |
 | `interval` | duration | `5m` | Fetch interval (not 0). `kill -USR1 <pid>` fetches now |
 | `server` | `host:port` | required | POP3 server |
 | `security` | `tls` / `starttls` / `none` | `tls` | `none` for loopback only |
@@ -190,7 +194,12 @@ After changing the file, `ESC x mail-reload-config` reloads it (only changed acc
 | `ca_file` | path | — | Extra trusted CA |
 | `delete` | `never` / `immediately` / `after_days` | `never` | Whether to delete mail on the server |
 | `delete_after_days` | integer | — | Days, when `delete = "after_days"` |
-| `rules_account` | string | `name` | Name compared with `account` in the sorting rules. Use the gemail account `id` to share the rules |
+| `rules_account` | string | `id` | Name compared with `account` in the sorting rules. Use the gemail account `id` to share the rules |
+
+Files written before `id` existed (only `name` in `[[users]]`, `[[pop3]]` and `[[signature]]`) keep working as they are.
+To change a `name`, first add an `id` **with the same value as the current `name`**. If a different `id` is added to a `[[pop3]]` entry
+while the map of the old `name` is still there, nothing is fetched and the log says so, to avoid duplicates. Older versions that do not
+know `id` cannot read a file that has it.
 
 ---
 

@@ -36,7 +36,7 @@ func (u *user) openCache(name string, uv uint32) *boxCache {
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
-	return openBoxCache(mem, cacheFile(u.cacheDir, u.cfg.Name, name), uv, logf)
+	return openBoxCache(mem, cacheFile(u.cacheDir, u.cfg.ID, name), uv, logf)
 }
 
 // closeCaches は全メールボックスのキャッシュのファイルを閉じる（Provider の終わり）。
@@ -219,7 +219,7 @@ func (u *user) rename(oldName, newName string) error {
 		}
 	}
 	if err := maildir.RenameSubscriptions(u.store.Root, renamed); err != nil && u.logf != nil {
-		u.logf("%s: rename %q: subscriptions: %v", u.cfg.Name, oldName, err) // 改名はできている
+		u.logf("%s: rename %q: subscriptions: %v", u.cfg.label(), oldName, err) // 改名はできている
 	}
 	return nil
 }

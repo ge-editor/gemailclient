@@ -77,7 +77,7 @@ password_file = "~/.config/gemail/home.pass"
 ```
 
 For a mode A account, set `mode = "provider"`, `server` of `[account.imap]` to the Provider's `listen` (default `127.0.0.1:1143`),
-and `username` to the `name` of the Provider's `[[users]]` (`security` defaults to `none`).
+and `username` to the `id` of the Provider's `[[users]]` (`security` defaults to `none`).
 
 ### Giving passwords
 
@@ -280,14 +280,14 @@ Details of each window: [leaf.md](leaf.md).
 | ge's workspace | `<ge state directory>/default.ge-workspace` (ge's state directory is `~/.local/state/<executable name>`; the mail screen is not in it) |
 | Provider log | standard error of the Provider (`journalctl --user -u imapprovider` under systemd) |
 | Provider cache | `~/.local/state/imapprovider/cache/` (`cache_dir`) |
-| POP3 UIDL maps | `<Maildir>/gemail-pop3/<name>.json` |
+| POP3 UIDL maps | `<Maildir>/gemail-pop3/<id>.json` |
 
 ## 9. Troubleshooting
 
 | Symptom | Cause and remedy |
 |---|---|
 | The account row stays "connecting…" / "offline, reconnecting in 12s" | Cannot connect to the server. Selecting the account shows the reason on the mode line (`connection refused`: nothing is listening; in mode A check that `bin/imapprovider` runs and that the ports of `listen` and `imap.server` match. `i/o timeout`: address or firewall). It is also in `gemail.log`. M-c reconnects now |
-| "authentication error" | Wrong user name or password. In mode A check that `imap.username` equals the Provider's `[[users]] name`, and that the password is the one given to `hash-password`. It is not retried automatically; after fixing it, press M-c |
+| "authentication error" | Wrong user name or password. In mode A check that `imap.username` equals the Provider's `[[users]] id`, and that the password is the one given to `hash-password`. It is not retried automatically; after fixing it, press M-c |
 | Sending says "secret-tool is not installed" | `keyring = true` but secret-tool is missing. Use `password_file` or `password_env` instead |
 | "unknown keys" on the mail screen | The settings file has an unknown key (check the spelling) |
 | accounts.toml was fixed but sending still uses the old server | The settings read first stay in use. Reload with `ESC x mail-reload-config`. Retrying a failed send with `ESC x mail-send-retry` uses the server of the current settings, but the sender stays as when the message was written; if you fixed `address`, write the message again |

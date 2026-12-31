@@ -79,12 +79,12 @@ func New(cfg *Config, logger *log.Logger) (*Provider, error) {
 			u.cacheDir, u.mem, u.logf = cfg.CacheDir, p.mem, logger.Printf
 		}
 		if err != nil {
-			return nil, fmt.Errorf("user %s: %w", uc.Name, err)
+			return nil, fmt.Errorf("user %s: %w", uc.label(), err)
 		}
 		if err := u.syncAll(); err != nil {
-			return nil, fmt.Errorf("user %s: sync: %w", uc.Name, err)
+			return nil, fmt.Errorf("user %s: sync: %w", uc.label(), err)
 		}
-		p.users[uc.Name] = u
+		p.users[uc.ID] = u
 	}
 	opts := &imapserver.Options{
 		NewSession: func(c *imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
@@ -242,7 +242,8 @@ func (p *Provider) fetchLoop(f *fetcher) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() { <-p.stop; cancel() }()
-	name := f.f.Account().Name
+	acct := f.f.Account()
+	name := acct.Label()
 	run := func() {
 		res, err := f.f.Fetch(ctx)
 		if err != nil && ctx.Err() == nil {

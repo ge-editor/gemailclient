@@ -92,7 +92,7 @@ install -m 600 contrib/config/imapprovider.toml.ja ~/.config/gemail/imapprovider
 | `bcc` | 文字列の配列 | — | いつも Bcc に入れるアドレス |
 | `priority` | `high` / `normal` / `low` / `none` | `none` | 重要度。`none` 以外なら `Importance`・`Priority`・`X-Priority` ヘッダを付ける |
 | `read_receipt` | `true` / `false` | `false` | 開封通知（MDN）を差出人のアドレスに求める（`Disposition-Notification-To` ヘッダ）。返すかどうかは相手とそのメーラーしだい |
-| `signature` | 署名の `name` | — | 初めから入れる署名 |
+| `signature` | 署名の `id` | — | 初めから入れる署名 |
 
 新しいメール・返信・全員に返信・転送を作るときに作成画面に入り、1 通ごとに直したり消したりできます。動きの詳しいことは [leaf.ja.md](leaf.ja.md) の「自動で入れるものと署名」。
 
@@ -102,16 +102,18 @@ install -m 600 contrib/config/imapprovider.toml.ja ~/.config/gemail/imapprovider
 
 | キー | 値 | 既定 | 内容 |
 |---|---|---|---|
-| `name` | 文字列 | 必須 | 選ぶときの名前。重複は不可 |
+| `id` | 文字列（1 行） | `name` | `[compose]` などの `signature` が指す名前。重複は不可 |
+| `name` | 文字列（1 行） | `id` | 選ぶときに出る名前（`id` と `name` のどちらかは必須） |
 | `text` | 文字列（`"""` で複数行） | — | 署名の本文。`file` とどちらか 1 つ |
 | `file` | 絶対パスか `~/…` | — | 署名のファイル（UTF-8、64 KiB まで）。使うたびに読む |
 
 ```toml
 [compose]
 bcc = ["me@example.jp"]
-signature = "仕事"
+signature = "work"
 
 [[signature]]
+id = "work"
 name = "仕事"
 text = """
 山田 太郎
@@ -125,7 +127,7 @@ text = """
 
 | キー | 値 | 既定 | 内容 |
 |---|---|---|---|
-| `name` | 文字列 | 必須 | 選ぶときの名前。重複は不可 |
+| `name` | 文字列（1 行） | 必須 | 選ぶときに出る名前 |
 | `subject` | 文字列（1 行） | — | 一緒に入れる件名。もう件名があれば「`定型文の件名; 元の件名`」にする |
 | `text` | 文字列（`"""` で複数行） | — | 定型文の本文。`file` とどちらか 1 つ |
 | `file` | 絶対パスか `~/…` | — | 定型文のファイル（UTF-8、64 KiB まで）。使うたびに読む |
@@ -171,7 +173,8 @@ text = """
 
 | キー | 値 | 内容 |
 |---|---|---|
-| `name` | 文字列 | ログイン名（accounts.toml の `[account.imap] username`） |
+| `id` | 文字列 | IMAP のログイン名（accounts.toml の `[account.imap] username`）。`[[pop3]]` の `user` が指し、キャッシュの置き場所にも使う。重複は不可。無ければ `name` を使う |
+| `name` | 文字列（1 行） | 表示とログ用（既定は `id`） |
 | `password_hash` | bcrypt のハッシュ | `imapprovider hash-password` で作る（標準入力の 1 行目をハッシュにする） |
 | `maildir` | 絶対パスか `~/…` | その利用者の Maildir（Maildir++。Dovecot と同じ形） |
 
@@ -179,8 +182,9 @@ text = """
 
 | キー | 値 | 既定 | 内容 |
 |---|---|---|---|
-| `user` | 文字列 | 必須 | 入れる先の `[[users]]` の `name` |
-| `name` | 文字列（英数字と `- _ .`） | 必須 | 対応表のファイル名（`<Maildir>/gemail-pop3/<name>.json`） |
+| `user` | 文字列 | 必須 | 入れる先の `[[users]]` の `id` |
+| `id` | 文字列（英数字と `- _ .`） | `name` | 対応表のファイル名（`<Maildir>/gemail-pop3/<id>.json`）。重複は不可。変えると対応表が別になり、サーバーにあるメールを全部取り直す |
+| `name` | 文字列（1 行） | `id` | 表示とログ用（`id` と `name` のどちらかは必須） |
 | `interval` | 時間 | `5m` | 取得の間隔（0 は不可）。`kill -USR1 <pid>` ですぐ取得する |
 | `server` | `host:port` | 必須 | POP3 サーバー |
 | `security` | `tls` / `starttls` / `none` | `tls` | `none` は loopback のみ |
@@ -190,7 +194,11 @@ text = """
 | `ca_file` | パス | — | 追加で信頼する CA |
 | `delete` | `never` / `immediately` / `after_days` | `never` | サーバーのメールを消すか |
 | `delete_after_days` | 整数 | — | `delete = "after_days"` のときの日数 |
-| `rules_account` | 文字列 | `name` | 振り分けの規則の `account` と比べる名前。gemail のアカウントの `id` と違うときは、そろえると規則を共用できる |
+| `rules_account` | 文字列 | `id` | 振り分けの規則の `account` と比べる名前。gemail のアカウントの `id` と違うときは、そろえると規則を共用できる |
+
+`id` が無かった頃の設定（`[[users]]`・`[[pop3]]`・`[[signature]]` に `name` だけを書いたもの）は、そのまま使えます。
+`name` を変えたいときは、先に **今の `name` と同じ値の `id`** を書き足してください。`[[pop3]]` に違う `id` を書き足して、前の `name` の
+対応表が残っているときは、二重に取り込まないように、取得せずにログで知らせます。`id` を知らない古い版は、`id` を書いた設定を読めません。
 
 ---
 

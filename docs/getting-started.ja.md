@@ -76,7 +76,7 @@ password_file = "~/.config/gemail/home.pass"
 ```
 
 方式 A のアカウントは `mode = "provider"`、`[account.imap]` の `server` を Provider の `listen`（既定 `127.0.0.1:1143`）、
-`username` を Provider の `[[users]]` の `name` にする（`security` の既定は `none`）。
+`username` を Provider の `[[users]]` の `id` にする（`security` の既定は `none`）。
 
 ### パスワードの渡し方
 
@@ -279,14 +279,14 @@ m 印の人にメール、? 全キー）。編集は「名前: / メール: / �
 | ge の作業領域 | `<ge の状態ディレクトリ>/default.ge-workspace`（ge の状態ディレクトリは `~/.local/state/<実行ファイル名>`。メールの画面は入らない） |
 | Provider のログ | Provider の標準エラー（systemd なら `journalctl --user -u imapprovider`） |
 | Provider のキャッシュ | `~/.local/state/imapprovider/cache/`（`cache_dir`） |
-| POP3 の対応表 | `<Maildir>/gemail-pop3/<name>.json` |
+| POP3 の対応表 | `<Maildir>/gemail-pop3/<id>.json` |
 
 ## 9. よくあるトラブル
 
 | 症状 | 原因と対処 |
 |---|---|
 | アカウントの行が「接続中…」のまま／「オフライン 12秒後に再接続」 | サーバーに接続できない。アカウントを選ぶとモード行に理由が出る（`connection refused` なら待ち受けているものが無い。方式 A なら `bin/imapprovider` が動いているか、`listen` と `imap.server` のポートが同じかを確かめる。`i/o timeout` ならアドレスやファイアウォール）。`gemail.log` にも出る。M-c で今すぐ再接続 |
-| 「認証エラー」 | 利用者名かパスワードが違う。方式 A では `imap.username` が Provider の `[[users]] name` と同じか、パスワードが `hash-password` に渡したものと同じかを確かめる。自動では再試行しないので、直したら M-c |
+| 「認証エラー」 | 利用者名かパスワードが違う。方式 A では `imap.username` が Provider の `[[users]] id` と同じか、パスワードが `hash-password` に渡したものと同じかを確かめる。自動では再試行しないので、直したら M-c |
 | 送信で「secret-tool is not installed」 | `keyring = true` だが secret-tool が無い。`password_file` か `password_env` に変える |
 | メールの画面に「unknown keys」 | 設定ファイルに知らないキーがある（綴りを確かめる） |
 | accounts.toml を直したのに、送信が前のサーバーのまま | 設定は最初に読んだものを使い続ける。`ESC x mail-reload-config` で読み直す。失敗した送信を `ESC x mail-send-retry` で送り直すと今の設定のサーバーで送るが、差出人は作ったときのままなので、address を直したなら新しく作って送る |

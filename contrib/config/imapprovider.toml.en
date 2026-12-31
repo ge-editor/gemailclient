@@ -20,16 +20,18 @@
 # key = "~/.config/gemail/key.pem"     # private key (PEM). Make it 0600
 # implicit = false                     # true: TLS from the start (IMAPS), false: STARTTLS
 
-# Users (one or more; names must be unique)
+# Users (one or more; ids must be unique)
 [[users]]
-name = "me"                       # IMAP user name (username in [account.imap] of accounts.toml)
+id = "me"                         # IMAP login name (username in [account.imap] of accounts.toml)
+# name = "Me"                     # for display and logs (default: id)
 password_hash = "$2a$10$REPLACE.WITH.THE.OUTPUT.OF.imapprovider.hash-password"   # bcrypt, made with imapprovider hash-password
 maildir = "~/Maildir"             # root of the Maildir++ (same layout as Dovecot). Absolute or ~/
 
 # Fetch with POP3 into the INBOX of that user's Maildir (optional, may be repeated). Remove "# " to use it.
 # [[pop3]]
-# user = "me"                     # name of the [[users]] entry to deliver to
-# name = "isp"                    # file name of the UIDL map (<Maildir>/gemail-pop3/isp.json). Letters, digits, - _ .
+# user = "me"                     # id of the [[users]] entry to deliver to
+# id = "isp"                      # file name of the UIDL map (<Maildir>/gemail-pop3/isp.json). Letters, digits, - _ . Changing it fetches everything again
+# name = "ISP"                    # for display and logs (default: id)
 # interval = "5m"                 # fetch interval. kill -USR1 <Provider PID> fetches now
 # server = "pop.example.jp:995"   # host:port
 # security = "tls"                # tls (default) / starttls / none (loopback servers only)
@@ -41,4 +43,4 @@ maildir = "~/Maildir"             # root of the Maildir++ (same layout as Doveco
 # ca_file = "~/.config/gemail/isp-ca.pem"   # extra trusted CA (for self-signed servers)
 # delete = "never"                # never (default, keep on the server) / immediately / after_days
 # delete_after_days = 14          # days, when delete = "after_days"
-# rules_account = "home"          # name compared with account in the sorting rules (default: name). Use the gemail account id to share the rules
+# rules_account = "home"          # name compared with account in the sorting rules (default: id). Use the gemail account id to share the rules

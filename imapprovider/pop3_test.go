@@ -2,10 +2,12 @@ package imapprovider
 
 import (
 	"bytes"
+	"io"
 	"log"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -131,5 +133,55 @@ password = "x"
 `), 0600)
 	if _, err := LoadConfig(path); err == nil {
 		t.Error("unknown user accepted")
+	}
+}
+
+// id がログイン名・user の指す先・対応表の名前になり、name は表示だけ。id が無ければ name が id になる。
+func TestConfigIDs(t *testing.T) {
+	load := func(user, pop string) (*Config, error) {
+		path := filepath.Join(t.TempDir(), "p.toml")
+		os.WriteFile(path, []byte("[[users]]\n"+user+"\npassword_hash = \""+testHash+"\"\nmaildir = \"/tmp/x\"\n[[pop3]]\n"+pop+
+			"\nserver = \"pop.example.com:995\"\nusername = \"alice\"\npassword = \"x\"\n"), 0600)
+		return LoadConfig(path)
+	}
+	c, err := load(`name = "me"`, "user = \"me\"\nname = \"isp\"")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Users[0].ID != "me" || c.POP3[0].ID != "isp" {
+		t.Errorf("without id: %+v", c)
+	}
+	c, err = load("id = \"me\"\nname = \"自分\"", "user = \"me\"\nid = \"isp\"\nname = \"プロバイダー\"")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Users[0].ID != "me" || c.Users[0].label() != "me (自分)" || c.POP3[0].ID != "isp" || c.POP3[0].Name != "プロバイダー" {
+		t.Errorf("with id: %+v", c)
+	}
+	for _, r := range [][3]string{
+		{"id = \"me\"\nname = \"自分\"", "user = \"自分\"\nid = \"isp\"", "unknown user"},
+		{`id = "me"`, "user = \"me\"\nname = \"日本語\"", "account id"},
+		{`id = "me"`, "user = \"me\"\nid = \"isp\"\nname = \"a\\nb\"", "one line"},
+		{``, "user = \"me\"\nid = \"isp\"", "id, password_hash"},
+	} {
+		if _, err := load(r[0], r[1]); err == nil || !strings.Contains(err.Error(), r[2]) {
+			t.Errorf("%q %q: %v", r[0], r[1], err)
+		}
+	}
+}
+
+// ログインは id でだけできる。
+func TestLoginByID(t *testing.T) {
+	p, err := New(&Config{Listen: "127.0.0.1:0", Users: []User{{ID: testUser, Name: "display", PasswordHash: testHash,
+		Maildir: filepath.Join(t.TempDir(), "Maildir")}}}, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if err := (&session{p: p}).Login("display", testPass); err == nil {
+		t.Error("logged in with the display name")
+	}
+	if err := (&session{p: p}).Login(testUser, testPass); err != nil {
+		t.Error(err)
 	}
 }

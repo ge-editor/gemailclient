@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 	"golang.org/x/crypto/bcrypt"
@@ -32,7 +33,8 @@ const DefaultSyncInterval = 10 * time.Second
 //	implicit = false          # true なら接続直後から TLS（IMAPS）、false なら STARTTLS
 //
 //	[[users]]
-//	name = "me"
+//	id = "me"                      # IMAP のログイン名
+//	name = "自分"                  # 表示とログ用（省略可）
 //	password_hash = "$2a$10$..."   # imapprovider hash-password で作る（bcrypt）
 //	maildir = "~/Maildir"
 type Config struct {
@@ -65,9 +67,10 @@ type Config struct {
 // POP3 は POP3 アカウント 1 つ分。取得したメールは User の Maildir の INBOX に入る。
 //
 //	[[pop3]]
-//	user = "me"                  # [[users]] の name
+//	user = "me"                  # [[users]] の id
 //	interval = "5m"              # 既定 5 分。0 にはできない。SIGUSR1 ですぐ取得する
-//	name = "isp"                 # 対応表のファイル名（<Maildir>/gemail-pop3/isp.json）
+//	id = "isp"                   # 対応表のファイル名（<Maildir>/gemail-pop3/isp.json）
+//	name = "プロバイダー"        # 表示とログ用（省略可）
 //	server = "pop.example.com:995"
 //	security = "tls"             # tls / starttls / none（loopback のみ）
 //	username = "alice"
@@ -77,7 +80,7 @@ type Config struct {
 type POP3 struct {
 	User     string   `toml:"user"`
 	Interval Duration `toml:"interval"`
-	// RulesAccount は振り分けの規則の account と比べる名前（空なら name）。gemail のアカウントの id に
+	// RulesAccount は振り分けの規則の account と比べる名前（空なら id）。gemail のアカウントの id に
 	// そろえると、同じ規則を gemail と共用できる。
 	RulesAccount string `toml:"rules_account"`
 	pop3.Account
@@ -95,9 +98,20 @@ type TLSConfig struct {
 
 // User は利用者 1 人分の設定。
 type User struct {
-	Name         string `toml:"name"`
+	// ID は IMAP のログイン名で、[[pop3]] の user が指し、キャッシュの置き場所の名前にも使う。空なら Name
+	// （id が無かった頃の設定）。
+	ID           string `toml:"id"`
+	Name         string `toml:"name"` // 表示とログ用（空なら ID）
 	PasswordHash string `toml:"password_hash"`
 	Maildir      string `toml:"maildir"`
+}
+
+// label はログに出す名前（id、名前が違えば「id (名前)」）。
+func (u *User) label() string {
+	if u.Name == "" || u.Name == u.ID {
+		return u.ID
+	}
+	return u.ID + " (" + u.Name + ")"
 }
 
 // Duration は TOML で "10s" のように書ける time.Duration。
@@ -165,13 +179,22 @@ func (c *Config) Normalize() error {
 	seen := map[string]bool{}
 	for i := range c.Users {
 		u := &c.Users[i]
-		if u.Name == "" || u.PasswordHash == "" || u.Maildir == "" {
-			return fmt.Errorf("users[%d]: name, password_hash and maildir are required", i)
+		if u.ID == "" {
+			u.ID = u.Name
 		}
-		if seen[u.Name] {
-			return fmt.Errorf("users[%d]: duplicate name %q", i, u.Name)
+		if u.Name == "" {
+			u.Name = u.ID
 		}
-		seen[u.Name] = true
+		if strings.ContainsFunc(u.Name, unicode.IsControl) {
+			return fmt.Errorf("users[%d]: name must be one line", i)
+		}
+		if u.ID == "" || u.PasswordHash == "" || u.Maildir == "" {
+			return fmt.Errorf("users[%d]: id, password_hash and maildir are required", i)
+		}
+		if seen[u.ID] {
+			return fmt.Errorf("users[%d]: duplicate id %q (id defaults to name)", i, u.ID)
+		}
+		seen[u.ID] = true
 		if _, err := bcrypt.Cost([]byte(u.PasswordHash)); err != nil {
 			return fmt.Errorf("users[%d]: password_hash is not a bcrypt hash: %w", i, err)
 		}
@@ -180,11 +203,11 @@ func (c *Config) Normalize() error {
 			return fmt.Errorf("users[%d]: maildir must be an absolute path", i)
 		}
 	}
-	names := map[string]bool{}
+	ids := map[string]bool{}
 	for i := range c.POP3 {
 		a := &c.POP3[i]
 		if !seen[a.User] {
-			return fmt.Errorf("pop3[%d]: unknown user %q", i, a.User)
+			return fmt.Errorf("pop3[%d]: unknown user %q (user is the id of a [[users]] entry)", i, a.User)
 		}
 		if a.Interval.Duration == 0 {
 			a.Interval.Duration = DefaultPOP3Interval
@@ -197,10 +220,10 @@ func (c *Config) Normalize() error {
 		if err := a.Account.Validate(); err != nil {
 			return err
 		}
-		if names[a.Name] {
-			return fmt.Errorf("pop3[%d]: duplicate name %q", i, a.Name)
+		if ids[a.ID] {
+			return fmt.Errorf("pop3[%d]: duplicate id %q (id defaults to name)", i, a.ID)
 		}
-		names[a.Name] = true
+		ids[a.ID] = true
 	}
 	return nil
 }

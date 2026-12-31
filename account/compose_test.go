@@ -109,6 +109,28 @@ func TestComposeErrors(t *testing.T) {
 	}
 }
 
+// 署名の signature は id を指し、name は見せるだけ（id が無ければ name が id になる）。
+func TestSignatureID(t *testing.T) {
+	s := strings.Replace(composeTOML, "FILE", "/x", 1)
+	c, err := loadText(t, strings.Replace(s, `name = "B"`, "id = \"B\"\nname = \"A\"", 1)) // 同じ表示名でもよい
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := c.SignatureList(); l[0].ID != "A" || l[0].Name != "A" || l[1].ID != "B" || l[1].Name != "A" {
+		t.Errorf("%+v", l)
+	}
+	if d := c.ComposeDefaults()["b"]; d.Signature != "B" {
+		t.Errorf("%+v", d)
+	}
+	if c, err = loadText(t, strings.Replace(s, `name = "B"`, `id = "B"`, 1)); err != nil || c.SignatureList()[1].Name != "B" {
+		t.Errorf("id only: %v", err)
+	}
+	// id があれば、name では指せない
+	if _, err := loadText(t, strings.Replace(s, `name = "B"`, "id = \"x\"\nname = \"B\"", 1)); err == nil || !strings.Contains(err.Error(), "with id") {
+		t.Errorf("signature matched a name: %v", err)
+	}
+}
+
 func TestTextTemplates(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "t.txt")
 	good := "[[template]]\nname = \" A \"\nsubject = \" 件名 \"\ntext = \"\"\"\n様\n\"\"\"\n[[template]]\nname = \"B\"\nfile = \"" + file + "\"\n"
@@ -137,8 +159,10 @@ func TestTextTemplates(t *testing.T) {
 	if ch := Compare(old, c); !ch.Other || ch.Core {
 		t.Errorf("changes %+v", ch)
 	}
+	if _, err := loadText(t, composeTOML2(strings.Replace(good, `name = "B"`, `name = "A"`, 1))); err != nil {
+		t.Errorf("two templates with the same name: %v", err) // name は見せるだけ
+	}
 	for _, r := range [][3]string{
-		{`name = "B"`, `name = "A"`, "duplicate"},
 		{`subject = " 件名 "`, `subject = "a\nBcc: x@y.jp"`, "one line"},
 		{`name = " A "`, ``, "name is required"},
 		{`file = "` + file + `"`, ``, "exactly one"},

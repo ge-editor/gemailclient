@@ -22,7 +22,7 @@ Without the file there are no rules (nothing happens).
 
 | When | Who applies them | Name compared with `account` of a rule |
 |---|---|---|
-| The IMAP Provider fetched mail with POP3 | the Provider (puts it in the destination instead of INBOX) | `rules_account` of `[[pop3]]` (default `name`) |
+| The IMAP Provider fetched mail with POP3 | the Provider (puts it in the destination instead of INBOX) | `rules_account` of `[[pop3]]` (default `id`) |
 | New mail arrived in the INBOX of an external IMAP account (`mode = "external"`) | gemail (while the mail windows are open) | the account `id` |
 | `R` / `ESC x mail-apply-rules` (in the list window) | gemail (existing mail) | the `id` of the account of the listed mailbox |
 
@@ -101,7 +101,7 @@ previous rules stay in use; right after a start there are none, and mail fetched
 | `account = "*"` | all accounts (`move` is not rewritten when a folder is moved) |
 
 `account` used to be optional, and a rule without it applied to every account. Write `account = "*"` for the same behaviour.
-The Provider compares it with `rules_account` (default: `name` of `[[pop3]]`), so set that when it differs from the account `id`.
+The Provider compares it with `rules_account` (default: `id` of `[[pop3]]`), so set that when it differs from the account `id`.
 
 ### When a folder is moved
 

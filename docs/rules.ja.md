@@ -21,7 +21,7 @@ install -m 600 contrib/config/rules.toml.ja ~/.config/gemail/rules.toml
 
 | 場面 | 当てるもの | 規則の `account` と比べる名前 |
 |---|---|---|
-| IMAP Provider が POP3 で取り込んだとき | Provider（INBOX ではなく行き先に置く） | `[[pop3]]` の `rules_account`（既定は `name`） |
+| IMAP Provider が POP3 で取り込んだとき | Provider（INBOX ではなく行き先に置く） | `[[pop3]]` の `rules_account`（既定は `id`） |
 | 外部 IMAP のアカウント（`mode = "external"`）の INBOX に新しく届いたとき | gemail（メールの画面を開いている間） | アカウントの `id` |
 | `R`・`ESC x mail-apply-rules`（一覧の窓で） | gemail（今あるメール） | 一覧のメールボックスのアカウントの `id` |
 
@@ -97,7 +97,7 @@ keywords = ["$billing"]              # キーワード
 | `account = "*"` | すべて（フォルダを移しても `move` は書き換わらない） |
 
 `account` は以前は省略でき、省略するとすべてのアカウントに当たった。前と同じ動きにするには `account = "*"` を書く。
-Provider は `rules_account`（既定は `[[pop3]]` の `name`）と比べるので、アカウントの `id` と違うときはそろえておく。
+Provider は `rules_account`（既定は `[[pop3]]` の `id`）と比べるので、アカウントの `id` と違うときはそろえておく。
 
 ### フォルダを移したとき
 

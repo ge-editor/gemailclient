@@ -52,7 +52,7 @@ password_file = "~/.config/gemail/home.pass"   # exactly one, as for IMAP
 
 # [account.compose]               # to differ from [compose] below for this account (only the keys written here win)
 # bcc = []                        # empty: nothing is added for this account
-# signature = "English"
+# signature = "en"
 
 # Mode A: the IMAP Provider on this machine (reads a Maildir filled by POP3). Remove "# " to use it.
 # [[account]]
@@ -64,7 +64,7 @@ password_file = "~/.config/gemail/home.pass"   # exactly one, as for IMAP
 # [account.imap]
 # server = "127.0.0.1:1143"       # same as the Provider's listen. provider requires a loopback server
 # security = "none"               # default for provider
-# username = "me"                 # the name in [[users]] of imapprovider.toml
+# username = "me"                 # the id in [[users]] of imapprovider.toml
 # password_file = "~/.config/gemail/provider.pass"   # the password given to imapprovider hash-password
 #
 # [account.smtp]
@@ -82,20 +82,22 @@ password_file = "~/.config/gemail/home.pass"   # exactly one, as for IMAP
 # bcc = ["me@example.jp"]             # addresses always put in Bcc
 # priority = "none"                   # importance: high / normal / low / none (default, no header)
 # read_receipt = false                # true: request a read receipt to the sender's address
-# signature = "Work"                  # signature inserted from the start (name of a [[signature]] below; none if unset)
+# signature = "work"                  # signature inserted from the start (id of a [[signature]] below; none if unset)
 
 # ---------------------------------------------------------------------------
 # Signatures (optional; [[signature]] may be repeated. Chosen with C-c C-w in the compose window)
 # ---------------------------------------------------------------------------
 # The separator line "-- " is added for you. Exactly one of text (written here) and file (a UTF-8 file).
 # [[signature]]
-# name = "Work"
+# id = "work"                         # what signature = "..." refers to (default: name)
+# name = "Work"                       # shown when choosing (default: id)
 # text = """
 # Taro Yamada
 # Example Inc.
 # """
 #
 # [[signature]]
+# id = "en"
 # name = "English"
 # file = "~/.config/gemail/signature-en.txt"
 
@@ -104,7 +106,7 @@ password_file = "~/.config/gemail/home.pass"   # exactly one, as for IMAP
 # ---------------------------------------------------------------------------
 # Exactly one of text (written here) and file (a UTF-8 file). With subject, the subject is inserted too.
 # [[template]]
-# name = "Shipped"
+# name = "Shipped"                    # shown when choosing
 # subject = "Your order has been shipped"
 # text = """
 # Dear 

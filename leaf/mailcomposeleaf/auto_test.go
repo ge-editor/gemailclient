@@ -16,15 +16,15 @@ func autoSetup(t *testing.T) (*leaftest.Env, *fakeCompose, *fakeSender, *Leaf) {
 	e, fc, fs, l := setup(t)
 	text := func(s string) func() (string, error) { return func() (string, error) { return s, nil } }
 	e.Env.Signatures = []mailcore.Signature{
-		{Name: "自宅", Text: text("私\nme@example.jp\n")},
-		{Name: "会社", Text: text("======\n会社 太郎\n")},
-		{Name: "英語", Text: text("-- \nTaro\n")},
-		{Name: "壊れた", Text: func() (string, error) { return "", errors.New("no file") }},
+		{ID: "home-sig", Name: "自宅", Text: text("私\nme@example.jp\n")},
+		{ID: "work-sig", Name: "会社", Text: text("======\n会社 太郎\n")},
+		{ID: "en", Name: "英語", Text: text("-- \nTaro\n")},
+		{ID: "broken", Name: "壊れた", Text: func() (string, error) { return "", errors.New("no file") }},
 	}
 	e.Env.Compose = map[mailcore.AccountID]mailcore.ComposeDefaults{
-		"home": {Bcc: []mailcore.Address{addr("log@example.jp"), addr("all@example.jp")}, Importance: "low", Signature: "自宅"},
+		"home": {Bcc: []mailcore.Address{addr("log@example.jp"), addr("all@example.jp")}, Importance: "low", Signature: "home-sig"},
 		"work": {Cc: []mailcore.Address{{Name: "上司", Address: "boss@company.example"}}, Bcc: []mailcore.Address{addr("all@example.jp")},
-			Importance: "high", ReadReceipt: true, Signature: "会社"},
+			Importance: "high", ReadReceipt: true, Signature: "work-sig"},
 	}
 	return e, fc, fs, l
 }
@@ -211,7 +211,7 @@ func TestInsertSignature(t *testing.T) {
 func TestBrokenSignature(t *testing.T) {
 	e, _, _, l := autoSetup(t)
 	c := e.Env.Compose["home"]
-	c.Signature = "壊れた"
+	c.Signature = "broken"
 	e.Env.Compose["home"] = c
 	start(e, l, mailcore.ComposeRequest{Kind: mailcore.DraftNew, Account: "home"})
 	if !strings.Contains(l.Text(), "Importance: low") || strings.Contains(l.Text(), "-- ") || !strings.Contains(e.LastEcho(), "no file") {

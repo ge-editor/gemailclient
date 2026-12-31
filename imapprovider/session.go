@@ -52,7 +52,7 @@ func (s *session) Login(username, password string) error {
 		hash = []byte(u.cfg.PasswordHash)
 	}
 	err := bcrypt.CompareHashAndPassword(hash, []byte(password))
-	if u == nil || err != nil || subtle.ConstantTimeCompare([]byte(username), []byte(u.cfg.Name)) != 1 {
+	if u == nil || err != nil || subtle.ConstantTimeCompare([]byte(username), []byte(u.cfg.ID)) != 1 {
 		return imapserver.ErrAuthFailed
 	}
 	s.user = u
